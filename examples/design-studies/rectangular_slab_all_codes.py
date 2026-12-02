@@ -20,6 +20,24 @@
 
 import prokon.v5
 
+
+def allowed_values(engine, input_name):
+    """The values `engine` accepts for `input_name`, in the engine's own order,
+    read from its describe document. The Spyder and VS Code package also offer
+    them as constants (prokon.v5.pile_cap.DESIGN_CODE_VALUES), but the prokon.v5
+    that prokon_run_script provides does not, so reading the describe document
+    is what lets this example run on every route."""
+    import json, os, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([engine.executable, "describe", folder], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        with open(os.path.join(folder, engine.name + ".describe.json"),
+                  encoding="utf-8") as document:
+            commands = json.load(document)["commands"]
+    analyse = next(c for c in commands if c["command"] == "analyse")
+    return tuple(next(i for i in analyse["inputs"]
+                      if i["name"] == input_name)["allowed_values"])
+
 # The panel is the desktop program's own Default Example, so the BS8110 row of
 # the table below can be checked against a calcsheet rather than against this
 # script.
@@ -44,7 +62,7 @@ PANEL = dict(
 
 FACES = ("x_top", "x_bot", "y_top", "y_bot")
 
-CODES = prokon.v5.rectangular_slab.DESIGN_CODE_VALUES
+CODES = allowed_values(prokon.v5.rectangular_slab, "design_code")
 
 print("ONE SLAB PANEL, TWENTY-NINE DESIGN CODES")
 print(f"  {PANEL['lx']} x {PANEL['ly']} m, {PANEL['h']:.0f} mm thick, "
@@ -150,7 +168,7 @@ print("\n3. THE NATIONAL ANNEX   Eurocode 2 - 2004, three annexes")
 print(f"   {'annex':<16} {'x_top':>10} {'x_bot':>10} {'y_top':>10} {'y_bot':>10}")
 
 annex_results = {}
-for annex in (None,) + prokon.v5.rectangular_slab.NATIONAL_ANNEX_VALUES:
+for annex in (None,) + allowed_values(prokon.v5.rectangular_slab, "national_annex"):
     extra = {} if annex is None else {"national_annex": annex}
     try:
         result = prokon.v5.rectangular_slab.analyse(

@@ -57,6 +57,24 @@ from matplotlib.patches import Circle, Rectangle
 
 import prokon.v5
 
+
+def allowed_values(engine, input_name):
+    """The values `engine` accepts for `input_name`, in the engine's own order,
+    read from its describe document. The Spyder and VS Code package also offer
+    them as constants (prokon.v5.pile_cap.DESIGN_CODE_VALUES), but the prokon.v5
+    that prokon_run_script provides does not, so reading the describe document
+    is what lets this example run on every route."""
+    import json, os, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([engine.executable, "describe", folder], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        with open(os.path.join(folder, engine.name + ".describe.json"),
+                  encoding="utf-8") as document:
+            commands = json.load(document)["commands"]
+    analyse = next(c for c in commands if c["command"] == "analyse")
+    return tuple(next(i for i in analyse["inputs"]
+                      if i["name"] == input_name)["allowed_values"])
+
 # -- SAVE THE PNG, AND SHOW IT IN SPYDER --------------------------------
 # Spyder runs matplotlib on its own backend - "inline" puts the figure in
 # the Plots pane, "automatic" opens a window - so plt.show() displays the
@@ -109,7 +127,7 @@ DENSITY_STEEL = 7850.0
 THICKNESSES = np.arange(0.6, 1.81, 0.1)      # 13 m
 SPACINGS = np.arange(1.20, 2.71, 0.15)       # 11 m
 COUNTS = (2, 3, 4, 5)
-CODES = prokon.v5.pile_cap.DESIGN_CODE_VALUES
+CODES = allowed_values(prokon.v5.pile_cap, "design_code")
 
 print("THE PILE CAP AS A TRUSS")
 print(f"  {CODE}, {COLUMN * 1000:.0f} mm column, "

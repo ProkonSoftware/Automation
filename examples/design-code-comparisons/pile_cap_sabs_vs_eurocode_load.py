@@ -61,6 +61,24 @@ import numpy as np
 
 import prokon.v5
 
+
+def allowed_values(engine, input_name):
+    """The values `engine` accepts for `input_name`, in the engine's own order,
+    read from its describe document. The Spyder and VS Code package also offer
+    them as constants (prokon.v5.pile_cap.DESIGN_CODE_VALUES), but the prokon.v5
+    that prokon_run_script provides does not, so reading the describe document
+    is what lets this example run on every route."""
+    import json, os, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([engine.executable, "describe", folder], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        with open(os.path.join(folder, engine.name + ".describe.json"),
+                  encoding="utf-8") as document:
+            commands = json.load(document)["commands"]
+    analyse = next(c for c in commands if c["command"] == "analyse")
+    return tuple(next(i for i in analyse["inputs"]
+                      if i["name"] == input_name)["allowed_values"])
+
 HEADLESS = {"agg", "pdf", "ps", "svg", "pgf", "cairo", "template"}
 
 SURFACE = "#fcfcfb"
@@ -192,9 +210,9 @@ def design(code, load):
 # 0. THE CODES THIS ENGINE HAS
 # ======================================================================
 # CLAIM: C16 offers five codes, and SANS 51992-1-1:2025 is one of them.
-# The list is the engine's own (DESIGN_CODE_VALUES), and every entry is
+# The list is the engine's own (allowed_values), and every entry is
 # CALLED, so an entry that is listed but refused would show as REFUSED.
-CODES = prokon.v5.pile_cap.DESIGN_CODE_VALUES
+CODES = allowed_values(prokon.v5.pile_cap, "design_code")
 print(f"\n0. THE CODES THIS ENGINE HAS  ({len(CODES)} of them)")
 for code in CODES:
     row = design(code, ANCHOR_LOAD)

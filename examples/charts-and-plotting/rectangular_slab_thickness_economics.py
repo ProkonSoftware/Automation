@@ -53,6 +53,24 @@ import numpy as np
 
 import prokon.v5
 
+
+def allowed_values(engine, input_name):
+    """The values `engine` accepts for `input_name`, in the engine's own order,
+    read from its describe document. The Spyder and VS Code package also offer
+    them as constants (prokon.v5.pile_cap.DESIGN_CODE_VALUES), but the prokon.v5
+    that prokon_run_script provides does not, so reading the describe document
+    is what lets this example run on every route."""
+    import json, os, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([engine.executable, "describe", folder], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        with open(os.path.join(folder, engine.name + ".describe.json"),
+                  encoding="utf-8") as document:
+            commands = json.load(document)["commands"]
+    analyse = next(c for c in commands if c["command"] == "analyse")
+    return tuple(next(i for i in analyse["inputs"]
+                      if i["name"] == input_name)["allowed_values"])
+
 # -- SAVE THE PNG, AND SHOW IT IN SPYDER --------------------------------
 # Spyder runs matplotlib on its own backend - "inline" puts the figure in
 # the Plots pane, "automatic" opens a window - so plt.show() displays the
@@ -387,7 +405,7 @@ designs = []
 silent = []
 refused = []
 
-for name in prokon.v5.rectangular_slab.DESIGN_CODE_VALUES:
+for name in allowed_values(prokon.v5.rectangular_slab, "design_code"):
     result = panel(CODE_THICKNESS, CODE_SPAN, code=name)
     if result is None:
         refused.append(name)

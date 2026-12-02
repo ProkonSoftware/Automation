@@ -28,6 +28,24 @@ import math
 
 import prokon.v5
 
+
+def allowed_values(engine, input_name):
+    """The values `engine` accepts for `input_name`, in the engine's own order,
+    read from its describe document. The Spyder and VS Code package also offer
+    them as constants (prokon.v5.pile_cap.DESIGN_CODE_VALUES), but the prokon.v5
+    that prokon_run_script provides does not, so reading the describe document
+    is what lets this example run on every route."""
+    import json, os, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run([engine.executable, "describe", folder], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        with open(os.path.join(folder, engine.name + ".describe.json"),
+                  encoding="utf-8") as document:
+            commands = json.load(document)["commands"]
+    analyse = next(c for c in commands if c["command"] == "analyse")
+    return tuple(next(i for i in analyse["inputs"]
+                      if i["name"] == input_name)["allowed_values"])
+
 FCU = 30.0
 FY = 450.0
 ORIGINAL = "SABS 0100 - 2000"
@@ -68,8 +86,8 @@ print(f"  designed to {ORIGINAL}, reviewed against {REVIEW}")
 print(f"  fcu {FCU:.0f}, fy {FY:.0f}")
 
 # ── 0. Can BOTH engines even take these codes? ─────────────────────
-rectangular_codes = set(prokon.v5.rectangular_column.DESIGN_CODE_VALUES)
-circular_codes = set(prokon.v5.circular_column.DESIGN_CODE_VALUES)
+rectangular_codes = set(allowed_values(prokon.v5.rectangular_column, "design_code"))
+circular_codes = set(allowed_values(prokon.v5.circular_column, "design_code"))
 shared = rectangular_codes & circular_codes
 
 print(f"\n0. THE CODE LISTS   C11 offers {len(rectangular_codes)}, "

@@ -13,6 +13,13 @@
 #   --list            list what would run, and stop.
 #   --package-dir D   passed through to run-example.py.
 #   --engine-home D   passed through to run-example.py.
+#   --host EXE        run every script as `EXE run <script>` - the route
+#                     prokon_run_script and `prokon-automation run` take -
+#                     instead of through run-example.py and the IDE package.
+#                     The two routes publish different prokon.v5 modules:
+#                     until 2026-12-02 seven examples used DESIGN_CODE_VALUES,
+#                     which only the IDE package has, and failed on this
+#                     route while every sweep passed. Needs PROKON_PYTHON.
 #   --keep-output D   write every script's stdout/stderr under D.
 #   --failures-file F write one reported script per line to F, for a caller.
 #   --heartbeat S     seconds between "still going" lines (0 disables).
@@ -105,6 +112,7 @@ import argparse
 import datetime
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -301,12 +309,23 @@ def _run_one(path, arguments, progress):
     """Run one example. Returns (path, exit code, seconds, stdout, stderr)."""
     progress.starting(path.relative_to(_EXAMPLES_ROOT).as_posix())
 
-    command = [sys.executable, str(_RUNNER)]
-    if arguments.package_dir:
-        command += ["--package-dir", arguments.package_dir]
-    if arguments.engine_home:
-        command += ["--engine-home", arguments.engine_home]
-    command.append(str(path))
+    if arguments.host:
+        # The host's own route. It writes the script's output as UTF-8 to the raw
+        # streams, never through a console code page, so it is read as UTF-8; the
+        # non-ASCII check below still applies to what it printed. Its own temporary
+        # working directory, for the same reason as run-example.py's.
+        command = [arguments.host, "run", str(path)]
+        encoding = "utf-8"
+        working = tempfile.mkdtemp(prefix="prokon-host-run-")
+    else:
+        command = [sys.executable, str(_RUNNER)]
+        if arguments.package_dir:
+            command += ["--package-dir", arguments.package_dir]
+        if arguments.engine_home:
+            command += ["--engine-home", arguments.engine_home]
+        command.append(str(path))
+        encoding = arguments.io_encoding
+        working = None
 
     environment = dict(os.environ)
     # matplotlib must never try to open a window in a sweep.
@@ -318,7 +337,8 @@ def _run_one(path, arguments, progress):
     try:
         completed = subprocess.run(
             command, capture_output=True, text=True,
-            encoding=arguments.io_encoding, errors="replace",
+            encoding=encoding, errors="replace", cwd=working,
+            stdin=subprocess.DEVNULL,
             timeout=arguments.timeout, env=environment,
         )
         return (path, completed.returncode, time.monotonic() - started,
@@ -326,7 +346,7 @@ def _run_one(path, arguments, progress):
     except subprocess.TimeoutExpired as expired:
         out = expired.stdout or ""
         if isinstance(out, bytes):
-            out = out.decode(arguments.io_encoding, "replace")
+            out = out.decode(encoding, "replace")
 
         # The child's OWN stderr, and then our line - not our line INSTEAD of it. Until
         # 2026-09-18 expired.stderr was dropped on the floor and replaced by the TIMEOUT
@@ -336,11 +356,14 @@ def _run_one(path, arguments, progress):
         # named it against _keep_failure_output's promise of "complete stdout and stderr".
         err = expired.stderr or ""
         if isinstance(err, bytes):
-            err = err.decode(arguments.io_encoding, "replace")
+            err = err.decode(encoding, "replace")
 
         timed_out = "TIMEOUT after {0}s".format(arguments.timeout)
         return (path, 124, time.monotonic() - started, out,
                 (err.rstrip() + chr(10) + timed_out) if err.strip() else timed_out)
+    finally:
+        if working:
+            shutil.rmtree(working, ignore_errors=True)
 
 
 def main() -> int:
@@ -352,12 +375,18 @@ def main() -> int:
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--package-dir", default=None)
     parser.add_argument("--engine-home", default=None)
+    parser.add_argument("--host", default=None)
     parser.add_argument("--keep-output", default=None)
     parser.add_argument("--failures-file", default=None)
     parser.add_argument("--heartbeat", type=int, default=30)
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--io-encoding", default="cp437")
     arguments = parser.parse_args()
+    if arguments.host and (arguments.package_dir or arguments.engine_home):
+        parser.error("--host runs the host's own route; it takes neither "
+                     "--package-dir nor --engine-home")
+    if arguments.host and not os.path.isfile(arguments.host):
+        parser.error("--host {0}: no such file".format(arguments.host))
 
     scripts = _scripts(arguments.filter)
     if not scripts:
@@ -381,7 +410,10 @@ def main() -> int:
 
     print("PROKON example sweep - {0} script(s), {1} at a time".format(
         len(scripts), arguments.jobs))
-    print("interpreter: {0}".format(sys.executable))
+    if arguments.host:
+        print("route      : {0} run <script>  (the prokon_run_script route)".format(arguments.host))
+    else:
+        print("interpreter: {0}".format(sys.executable))
     print("console    : PYTHONIOENCODING={0}".format(arguments.io_encoding))
     print("every script says `running` when it starts and PASS or FAIL when it ends,")
     print("in COMPLETION order - nothing is held back waiting for a slower script.")
@@ -425,7 +457,18 @@ def main() -> int:
                 note = ""
                 # Encoding-independent, and stricter than the code page: the
                 # rule is plain ASCII, so say so even where cp437 coped.
-                unprintable = sorted({c for c in out if ord(c) > 127})
+                #
+                # NOT ON THE RUN ROUTE. The rule exists for the cp437 console a
+                # script's own print meets; `prokon-automation run` writes UTF-8
+                # by design and MERGES the script's stderr into its stdout
+                # (measured 2026-12-02: print(..., file=sys.stderr) and
+                # warnings.warn both arrive on stdout, stderr stays empty). So
+                # there the engine's own warning text - C11's "Tension in columns
+                # is unusual <em dash> verify input", re-emitted by warnings.warn - lands
+                # on stdout, and the check would blame the example for words the
+                # engine wrote.
+                unprintable = [] if arguments.host else sorted(
+                    {c for c in out if ord(c) > 127})
                 if unprintable:
                     nonascii.append((relative, unprintable))
                     note += "  [non-ASCII stdout: {0}]".format(

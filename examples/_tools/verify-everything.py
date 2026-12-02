@@ -16,6 +16,12 @@
 #   --keep-output D   pass through to the sweep.
 #   --heartbeat S     pass through to the sweep (0 disables).
 #   --timeout S       seconds per example, passed through to the sweep.
+#   --host EXE        ALSO sweep every example through `EXE run <script>`,
+#                     the route prokon_run_script and an LLM take, as a fifth
+#                     gate. Without it the four gates below are unchanged.
+#                     Added 2026-12-02: the IDE package's prokon.v5 publishes
+#                     DESIGN_CODE_VALUES and the host's does not, so seven
+#                     examples failed on that route while all four gates passed.
 #
 # WHY --timeout IS REACHABLE FROM HERE - MEASURED 2026-09-08. The sweep has
 # always had the knob; this file could not reach it, so the sweep's own
@@ -186,6 +192,7 @@ def main() -> int:
     parser.add_argument("--keep-output", default=None)
     parser.add_argument("--heartbeat", type=int, default=30)
     parser.add_argument("--timeout", type=int, default=None)
+    parser.add_argument("--host", default=None)
     arguments = parser.parse_args()
 
     passthrough = []
@@ -258,6 +265,28 @@ def main() -> int:
                 sweep))
             reported = _reported_scripts(failures_file)
 
+            if arguments.host:
+                host_failures = Path(scratch) / "reported-scripts-host.txt"
+                host_sweep = [sys.executable, str(_TOOLS / "run-all-examples.py"),
+                              "--host", arguments.host,
+                              "--jobs", str(arguments.jobs),
+                              "--heartbeat", str(arguments.heartbeat),
+                              "--failures-file", str(host_failures)]
+                for text in arguments.filter:
+                    host_sweep += ["--filter", text]
+                if arguments.timeout is not None:
+                    host_sweep += ["--timeout", str(arguments.timeout)]
+                if arguments.keep_output:
+                    host_sweep += ["--keep-output",
+                                   str(Path(arguments.keep_output) / "host-route")]
+                gates.append(run(
+                    "the sweep, run route",
+                    f"the same scripts through `{Path(arguments.host).name} run` - "
+                    f"the route prokon_run_script takes",
+                    host_sweep))
+                reported += [(path, why + " (run route)", detail) for path, why, detail
+                             in _reported_scripts(host_failures)]
+
     # -- The verdict --------------------------------------------------------
     print("=" * 100)
     print("VERDICT")
@@ -283,7 +312,7 @@ def main() -> int:
 
     # And for any gate that is not the sweep, its own last words.
     for name, ok, _, _, remembered in gates:
-        if ok or name == "the example sweep":
+        if ok or name in ("the example sweep", "the sweep, run route"):
             continue
         print(f"  LAST WORDS OF THE FAILED GATE '{name}':")
         for line in _tail_of(remembered):
