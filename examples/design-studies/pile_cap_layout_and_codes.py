@@ -1,14 +1,14 @@
 # ---
-# Example:  Pile caps - pile count, spacing, depth and the four codes
+# Example:  Pile caps - pile count, spacing, depth and the five codes
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes - 2026-09-02 - the CSA reference cap reproduces its pinned strut/node values; every layout row measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the CSA reference cap reproduces its pinned strut/node/overhang values on the 5.4.01 engines (its struts fail, SF 0.855); every layout row measured there under a 600 mm column, some passing and some failing
 # ---
 # A pile cap by strut and tie has four levers and they interact:
 #
 #   pile COUNT      2 to 5, and the cap plan follows from it
 #   pile SPACING    wider spreads the load, deeper struts, bigger cap
 #   cap THICKNESS   steeper struts, better nodes, more concrete
-#   design CODE     four of them, and they disagree by a factor of two
+#   design CODE     five of them, and on one cap they disagree by 1.52x
 #
 # This script maps all four, then covers the two behaviours that catch a
 # script out: UPLIFT (which arrives as a REFUSAL, not a flag) and the
@@ -30,12 +30,20 @@ REFERENCE = dict(
 )
 LOAD = [{"name": "ULS", "load_factor": 1.0, "p": 4000.0}]
 
-print("PILE CAPS - LAYOUT, DEPTH AND THE FOUR CODES")
+# The study below runs the reference cap under a 600 mm column. On the
+# 5.4.01 engine the 500 mm reference column leaves the struts inadequate
+# in every layout, depth and code tried here (worst factor 0.270 to 0.966);
+# with 600 mm some pass and some fail, which is what a study needs to show.
+STUDY = dict(REFERENCE, column_dim_x=0.6, column_dim_y=0.6)
+
+print("PILE CAPS - LAYOUT, DEPTH AND THE CODES")
 
 # ── The anchor ──────────────────────────────────────────────────────────
-PINNED_CR = 2064.6284818393965
+# The 5.4.01 engine's values (PR 1658, CSA phi_c/theta_s); pre-5.4.01 the
+# strut Cr was 2064.6284818393965 and the overhang 0.226.
+PINNED_CR = 1337.3023603920399
 PINNED_PR = 4143.75
-PINNED_OVERHANG = 0.226
+PINNED_OVERHANG = 0.037668313824835535
 anchor = prokon.v5.pile_cap.analyse(**REFERENCE, load_cases=LOAD)["result"]
 measured = (anchor["strut_results"][0]["load_cases"][0]["cr"],
             anchor["column_node"]["load_cases"][0]["pr"],
@@ -48,13 +56,17 @@ print(f"    pinned              {PINNED_PR!r}")
 print(f"    overhang required   {measured[2]!r}  pinned {PINNED_OVERHANG!r}")
 print(f"    cap {anchor['cap_dim_x']:.2f} x {anchor['cap_dim_y']:.2f} m")
 print(f"    -> {'EXACT on all three' if measured == (PINNED_CR, PINNED_PR, PINNED_OVERHANG) else 'DRIFTED'}")
+anchor_strut = anchor["strut_results"][0]["load_cases"][0]["sf"]
+print(f"    strut SF {anchor_strut:.3f} -> "
+      f"{'adequate' if anchor_strut >= 1.0 else 'the struts FAIL'}; "
+      f"sections 1-4 use a 600 mm column")
 
 
 def cap(load_cases=None, **overrides):
     """(result, None) or (None, reason). Uplift arrives as a REFUSAL."""
     try:
         return prokon.v5.pile_cap.analyse(
-            **{**REFERENCE, **overrides},
+            **{**STUDY, **overrides},
             load_cases=load_cases or LOAD)["result"], None
     except prokon.v5.ProkonError as refusal:
         return None, refusal.message.encode("ascii", "replace").decode()
@@ -86,7 +98,7 @@ def governing_tie(result):
 
 
 # ── 1. Pile count and spacing ──────────────────────────────────────────
-print(f"\n1. PILE COUNT AND SPACING   4000 kN, 1.2 m cap")
+print(f"\n1. PILE COUNT AND SPACING   4000 kN, 1.2 m cap, 600 mm column")
 print(f"   {'piles':>6} {'spacing':>8} {'cap plan':>15} {'per pile':>9} "
       f"{'worst SF':>9} {'tie As':>9}  governing")
 
@@ -105,13 +117,15 @@ for count in (2, 3, 4, 5):
               f"{max(loads):>9.0f} {factor:>9.3f} {steel:>9.0f}  {where}")
 
 print("   -> more piles share the load but the cap grows, and a WIDER")
-print("      spacing flattens the struts, which the nodes feel. The")
-print("      governing element moves between the column node and the")
-print("      struts as the geometry changes - so a script must check all")
-print("      of them, not the one that governed last time.")
+print("      spacing flattens the struts: in every row the strut factor")
+print("      falls as the spacing grows. Four piles pass at every spacing")
+print("      here, five fail at every spacing. On this engine the struts")
+print("      govern every layout; before 5.4.01 the column node governed")
+print("      the 500 mm reference column - so a script must check every")
+print("      element, not the one that governed last time.")
 
 # ── 2. Cap thickness ───────────────────────────────────────────────────
-print(f"\n2. CAP THICKNESS   4 piles at 1.8 m, 4000 kN")
+print(f"\n2. CAP THICKNESS   4 piles at 1.8 m, 4000 kN, 600 mm column")
 print(f"   {'thick':>7} {'d:spacing':>10} {'worst SF':>9} {'tie tf':>10} "
       f"{'tie As':>9} {'concrete m3':>12}  governing")
 
@@ -126,14 +140,14 @@ for thickness in (0.6, 0.8, 1.0, 1.2, 1.5, 1.8, 2.1):
     print(f"   {thickness:>7.2f} {thickness / 1.8:>10.3f} {factor:>9.3f} "
           f"{force:>10.1f} {steel:>9.0f} {volume:>12.2f}  {where}")
 
-print("   -> depth is the strongest lever: it steepens the struts, which")
-print("      cuts the TIE force directly. Note the refusals at the shallow")
+print("   -> depth steepens the struts: with every step the TIE force")
+print("      falls and the strut factor rises. Note the refusals at the shallow")
 print("      end - the engine enforces a depth-to-spacing ratio, and says")
 print("      so rather than answering a strut-and-tie model that does not")
 print("      apply.")
 
-# ── 3. The four codes ──────────────────────────────────────────────────
-print(f"\n3. THE FOUR CODES   the reference cap, unchanged except the code")
+# ── 3. The five codes ──────────────────────────────────────────────────
+print(f"\n3. THE CODES   the section 2 cap at 1.2 m, unchanged except the code")
 print(f"   {'code':<22} {'worst SF':>9} {'where':<14} {'tie As':>9} "
       f"{'strut Cr':>10} {'node Pr':>10}")
 

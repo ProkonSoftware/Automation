@@ -1,26 +1,27 @@
 # ---
 # Example:  Limits - how big a call can be, and how long it may take
 # Feature:  rectangular_column + continuous_beam (C11 + C01) - the transport
-# Verified: yes - 2026-09-09 - every limit and refusal, and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every limit and refusal, and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines
 # ---
 # Three limits sit between your script and an engine, and they are
 # different in kind:
 #
 #   1. THE ENGINE'S OWN LIMIT      C11 takes up to 5000 load cases; C01
-#                                  takes 60 sections, 200 segments,
-#                                  300 loads. Documented, and refused
-#                                  cleanly.
-#   2. THE OPERATING SYSTEM'S      every input travels as a command-line
-#                                  argument, and Windows can launch at
-#                                  most 32 766 characters. Reached long
-#                                  before the engine's own limit.
+#                                  takes 60 sections, 60 supports and
+#                                  300 loads. Refused cleanly, by name,
+#                                  with the number in the message.
+#   2. WHAT JSON CANNOT CARRY      every input travels to the engine as
+#                                  ONE JSON document on its standard
+#                                  input. NaN, infinity and a Python set
+#                                  have no JSON form, so they are refused
+#                                  in YOUR process, before anything runs.
 #   3. YOUR TIMEOUT                prokon.v5.timeout_seconds, PER CALL and
 #                                  not per batch.
 #
-# ⚠ THE SECOND ONE IS THE SURPRISE. C11 advertises 5000 load cases and the
-# command line runs out at a few hundred. The engine's limit is real and
-# unreachable - which is the sort of thing worth knowing before you write
-# the loop, not after.
+# ⚠ THERE IS NO SIZE LIMIT IN THE TRANSPORT ITSELF. Because the inputs go
+# down standard input and not onto a command line, the engine's advertised
+# limit is the one you actually reach: 5000 load cases run, and 5001 is
+# refused by C11 itself. Measured below, both sides of the line.
 
 import prokon.v5
 
@@ -34,15 +35,16 @@ COLUMN = dict(
 
 print("LIMITS, TIMEOUTS AND BATCHING")
 
-# ── 1. Where the command line runs out ─────────────────────────────────
-# Bisect the number of load cases C11 will accept in ONE call. The
-# refusal is not the engine's; it happens before the process starts.
+# ── 1. How many load cases fit in one call ─────────────────────────────
+# C11 advertises 5000 load cases. Every input travels as one JSON document
+# on the engine's standard input, so nothing in between runs out first:
+# the 5000th case runs, and the 5001st is refused by C11 itself.
 print(f"\n1. HOW MANY LOAD CASES FIT IN ONE CALL?")
 print(f"   C11's documented engine limit: 5000")
 
 
 def try_cases(count):
-    """(True, note) or (False, reason)."""
+    """(True, note) or (False, the refusal)."""
     cases = [{"n": 1500.0 + index, "m2x": 100.0, "m1x": 50.0,
               "m2y": 60.0, "m1y": 30.0} for index in range(count)]
     try:
@@ -50,51 +52,46 @@ def try_cases(count):
                                                     load_cases=cases)["result"]
         return True, f"{len(result['options'])} arrangement(s)"
     except prokon.v5.ProkonError as refusal:
-        return False, f"{refusal.category}/{refusal.code}"
+        return False, refusal
 
 
 print(f"   {'cases':>7}  outcome")
-for count in (1, 10, 100, 200, 400, 500, 600, 1000, 5000):
+for count in (1, 100, 1000, 5000, 5001):
     ok, note = try_cases(count)
-    print(f"   {count:>7}  {'ok - ' + note if ok else 'REFUSED - ' + note}")
-
-low, high = 1, 5000
-for _ in range(14):
-    middle = (low + high) // 2
-    ok, _ = try_cases(middle)
     if ok:
-        low = middle
+        print(f"   {count:>7}  ok - {note}")
     else:
-        high = middle
+        print(f"   {count:>7}  REFUSED - {note.category}/{note.code}")
+        print(f"   {'':>7}    {note.message.encode('ascii', 'replace').decode()[:66]}")
+        print(f"   {'':>7}    from the engine: "
+              f"{note.envelope is not None and note.envelope.get('module') is not None}")
 
-print(f"\n   the boundary: {low} cases launch, {high} do not.")
-ok, reason = try_cases(high)
-print(f"   at {high}: {reason}")
-try:
-    try_cases(high)
-except Exception:
-    pass
-try:
-    cases = [{"n": 1500.0 + index, "m2x": 100.0, "m1x": 50.0,
-              "m2y": 60.0, "m1y": 30.0} for index in range(high)]
-    prokon.v5.rectangular_column.analyse(**COLUMN, load_cases=cases)["result"]
-except prokon.v5.ProkonError as refusal:
-    print(f"   full refusal: {refusal.category} / {refusal.code}")
-    print(f"     {refusal.message.encode('ascii', 'replace').decode()[:120]}")
-    for hint in refusal.hints[:2]:
-        print(f"     hint: {hint.encode('ascii', 'replace').decode()[:110]}")
+print(f"\n   -> the limit that binds is the ENGINE's, exactly where it says")
+print(f"      it is, and its refusal names the number. More than 5000 cases")
+print(f"      is a batching job - which is section 2.")
 
-print(f"\n   -> the engine advertises 5000 and the transport stops at about")
-print(f"      {low}. The limit that binds is the OPERATING SYSTEM's command")
-print(f"      line, because every input travels on it. And the exact cut-off")
-print(f"      MOVES with the width of your numbers: wider values, fewer")
-print(f"      cases. So do not hard-code {low} - batch, and let the refusal")
-print(f"      tell you when a batch is too big.")
+# 1b. What cannot be written as JSON is refused before anything runs.
+print(f"\n   AND WHAT JSON CANNOT CARRY:")
+for label, bad in (("n = nan", float("nan")), ("n = inf", float("inf")),
+                   ("n = {1500.0}", {1500.0})):
+    try:
+        prokon.v5.rectangular_column.analyse(
+            **COLUMN, load_cases=[{"n": bad, "m2x": 100.0, "m1x": 50.0,
+                                   "m2y": 60.0, "m1y": 30.0}])
+        print(f"   {label:<14} accepted - unexpected")
+    except prokon.v5.ProkonError as refusal:
+        print(f"   {label:<14} {refusal.category}/{refusal.code}")
+        print(f"   {'':<14} {refusal.message.encode('ascii', 'replace').decode()[:60]}")
+print(f"   -> refused in YOUR process, naming the exact input, before any")
+print(f"      engine starts. A NaN from an upstream calculation is the usual")
+print(f"      way to meet this one.")
 
 # ── 2. The batching pattern ────────────────────────────────────────────
-# Split, run, and recombine. The results are per-case, so recombining is
-# concatenation - but the SUMMARY keys are per-call and have to be
-# re-derived across the batches.
+# Batch when there are more cases than the engine's 5000, or to keep each
+# call well inside the per-call timeout of section 4. Split, run, and
+# recombine. The results are per-case, so recombining is concatenation -
+# but the SUMMARY keys are per-call and have to be re-derived across the
+# batches.
 print(f"\n2. THE BATCHING PATTERN")
 
 TOTAL = 900
@@ -161,9 +158,9 @@ print(f"   -> 59 spans is the most this model takes, and the refusal says")
 print(f"      why: a beam has one more SUPPORT than it has spans, and")
 print(f"      supports are capped at 60. The engine names the table and")
 print(f"      the number, which is what a limit should look like.")
-print(f"   -> compare that with section 1, where the refusal is about a")
-print(f"      command line and says nothing about your model - because")
-print(f"      nothing of yours had run yet.")
+print(f"   -> compare that with the NaN refusal in section 1, which names")
+print(f"      your input but nothing about your model - because no engine")
+print(f"      had run yet.")
 
 # ── 4. The timeout, which is per call ──────────────────────────────────
 print(f"\n4. THE TIMEOUT IS PER CALL, NOT PER BATCH")
@@ -259,10 +256,10 @@ print(f"\n5. WHICH FAILURES LEAVE A DOCUMENT BEHIND")
 
 ONE_CASE = [{"n": 1500.0, "m2x": 100.0, "m1x": 50.0, "m2y": 60.0, "m1y": 30.0}]
 
-# 5a. Limit 2 - the command line. Nothing was ever launched.
-diagnosed("5a the command line", lambda: prokon.v5.rectangular_column.analyse(
-    **COLUMN, load_cases=[{"n": 1500.0 + index, "m2x": 100.0, "m1x": 50.0,
-                           "m2y": 60.0, "m1y": 30.0} for index in range(600)]))
+# 5a. Limit 2 - what JSON cannot carry. Nothing was ever launched.
+diagnosed("5a a NaN input", lambda: prokon.v5.rectangular_column.analyse(
+    **COLUMN, load_cases=[{"n": float("nan"), "m2x": 100.0, "m1x": 50.0,
+                           "m2y": 60.0, "m1y": 30.0}]))
 
 # 5b. Limit 1 - the engine's own table. It ran, and it refused BY NAME,
 #     so the record carries which engine and which version said so.
@@ -284,7 +281,7 @@ try:
 finally:
     prokon.v5.timeout_seconds = saved_timeout
 
-print(f"   -> the command line and the timeout leave NO envelope, because")
+print(f"   -> the NaN and the timeout leave NO envelope, because")
 print(f"      in one case nothing ran and in the other nothing came back.")
 print(f"      Only the engine's own table limit gives you a document, and")
 print(f"      it is the only one of the three that knows your model.")
@@ -294,8 +291,10 @@ print(f"      what tells you whether there was anything to record.")
 
 print(f"\n{'-' * 72}")
 print("The three limits, in the order you will meet them:")
-print("  * the command line, at a few hundred load cases - batch for it;")
-print("  * the engine's own tables, refused by name - respect them;")
+print("  * what JSON cannot carry (NaN, infinity, a set) - refused before")
+print("    anything runs, so check upstream values;")
+print("  * the engine's own tables, refused by name - 5000 load cases on")
+print("    C11, so batch past them;")
 print("  * your timeout, per call - budget the batch yourself.")
 print("And when you recombine a batch, re-derive the summary rather than")
 print("summarising the summaries. That is the one that quietly")

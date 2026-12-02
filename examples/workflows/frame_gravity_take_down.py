@@ -3,7 +3,7 @@
 # Feature:  continuous_beam + beam_section + rectangular_column + pad_footing
 #           (C01 Continuous Beam + C22 Beam Section + C11 Rectangular Column
 #            + C15 Pad Footing)
-# Verified: yes - 2026-09-02 - every number measured on prokon-automation.exe; the reactions are C01's own
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe, on the 5.4.01 engines; the reactions are C01's own
 # ---
 # The oldest job in reinforced concrete: work out what the beam carries,
 # hand its support reactions to the columns, hand the column loads to the

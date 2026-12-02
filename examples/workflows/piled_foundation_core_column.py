@@ -3,7 +3,7 @@
 # Feature:  general_column + pile_cap + crack_widths + beam_section
 #           (C13 General Column + C16 Pile Cap + C21 Crack Widths
 #            + C22 Beam Section)
-# Verified: yes - 2026-09-02 - every number measured on prokon-automation.exe; the cap load is C13's own
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe, on the 5.4.01 engines; the cap load is C13's own
 # ---
 # The corner of a lift core is an L, not a rectangle, and it lands on piles
 # rather than on soil. Four engines, four different idealisations of the
@@ -26,7 +26,7 @@
 import prokon.v5
 
 CODE_COLUMN = "BS8110 - 1997"
-CODE_CAP = "CSA-A23.3:2019"       # C16 offers four codes; this is one of them
+CODE_CAP = "CSA-A23.3:2019"       # C16 offers five codes; this is one of them
 CODE_CRACK = "BS8007 - 1987"
 
 # ── The L-shaped core column ────────────────────────────────────────────
@@ -131,30 +131,70 @@ print(f"   worst capacity factor {column['min_capacity_factor']:.4f} at case "
 NO_PILES = 5
 PILE_DIA = 0.6                   # m
 SPACING = 1.8                    # m centres
-CAP_THICK = 1.4                  # m
+FIRST_THICK = 1.4                # m, the depth the first sketch had
 OVERHANG = 0.35                  # m past the pile face
 REBAR_DEPTH = 0.12               # m soffit to bar centroid
 
-cap = prokon.v5.pile_cap.analyse(
-    design_code=CODE_CAP,
-    # The L is analysed by C16 as a rectangular column of its bounding size.
-    # That is a real simplification and it is stated, not hidden.
-    column_dim_x=ARM / 1000.0,
-    column_dim_y=ARM / 1000.0,
-    no_of_piles=NO_PILES,
-    pile_dia=PILE_DIA,
-    pile_spacing=SPACING,
-    pile_tolerance=0.05,
-    cap_thickness=CAP_THICK,
-    cap_overhang=OVERHANG,
-    bottom_rebar_depth=REBAR_DEPTH,
-    fc=40.0, fy=500.0,
-    load_cases=[{"name": "Gravity + wind", "load_factor": 1.0,
-                 "p": n_uls, "mx": wind_moment}],
-)["result"]
 
-print(f"\n2. PILE CAP  (C16)   {NO_PILES} piles at {SPACING} m centres, "
-      f"cap {CAP_THICK} m deep")
+def cap_at(thickness):
+    """C16's answer for this group at one cap depth."""
+    return prokon.v5.pile_cap.analyse(
+        design_code=CODE_CAP,
+        # The L is analysed by C16 as a rectangular column of its bounding
+        # size. That is a real simplification and it is stated, not hidden.
+        column_dim_x=ARM / 1000.0,
+        column_dim_y=ARM / 1000.0,
+        no_of_piles=NO_PILES,
+        pile_dia=PILE_DIA,
+        pile_spacing=SPACING,
+        pile_tolerance=0.05,
+        cap_thickness=thickness,
+        cap_overhang=OVERHANG,
+        bottom_rebar_depth=REBAR_DEPTH,
+        fc=40.0, fy=500.0,
+        load_cases=[{"name": "Gravity + wind", "load_factor": 1.0,
+                     "p": n_uls, "mx": wind_moment}],
+    )["result"]
+
+
+def all_factors(result):
+    """(sf, element) for every strut, the column node and every pile node."""
+    found = [(strut["load_cases"][0]["sf"], f"strut {strut['element_index']}")
+             for strut in result["strut_results"]]
+    found.append((result["column_node"]["load_cases"][0]["sf"], "column node"))
+    found += [(node["load_cases"][0]["sf"], f"pile node {node['index']}")
+              for node in result["pile_nodes"]]
+    return found
+
+
+# THE CAP DEPTH IS SEARCHED, NOT ASSUMED. The first sketch had a 1.4 m cap,
+# and on the 5.4.01 engine it FAILS: CSA-A23.3:2019's strut capacity (with
+# phi_c and theta_s) leaves its struts at SF 0.867. A deeper cap gives
+# steeper struts, and measured, their SF rises with depth: 1.011 at 1.6 m,
+# 1.137 at 1.8 m. So the loop starts at the sketch's depth, prints that
+# failure, and grows the cap until every element passes.
+print(f"\n2. PILE CAP  (C16)   {NO_PILES} piles at {SPACING} m centres")
+print(f"   {'depth':>6} {'worst SF':>9}  {'at':<13} verdict")
+cap = None
+for thickness in (FIRST_THICK, 1.6, 1.8, 2.0):
+    trial = cap_at(thickness)
+    trial_factor, trial_where = min(all_factors(trial))
+    passes = (trial_factor >= 1.0 and not trial["has_uplift"]
+              and trial["is_stable"] and trial["geometry_is_valid"])
+    print(f"   {thickness:>6.2f} {trial_factor:>9.3f}  {trial_where:<13} "
+          f"{'PASSES' if passes else 'FAILS'}")
+    if passes:
+        cap, CAP_THICK = trial, thickness
+        break
+
+if cap is None:
+    raise SystemExit("no cap depth up to 2.0 m passes every element - "
+                     "change the pile group")
+if CAP_THICK != FIRST_THICK:
+    print(f"   -> the {FIRST_THICK} m cap FAILS; {CAP_THICK} m is the first depth")
+    print(f"      that passes, so everything below uses a {CAP_THICK} m cap.")
+
+print(f"\n   THE {CAP_THICK} m CAP")
 print(f"   cap plan {cap['cap_dim_x']:.2f} x {cap['cap_dim_y']:.2f} m  "
       f"(overhang required at least {cap['overhang_min_required']:.3f} m, "
       f"{OVERHANG} supplied)")
@@ -179,13 +219,7 @@ print(f"   pile loads: {', '.join(f'{load:.0f}' for load in pile_loads)} kN"
 # gives you the force and the steel that carries it, and the "factor" is
 # whether you provide that steel. Guarding a tie loop with `if "sf" in ...`
 # would skip every tie in silence, which is worse than crashing.
-factors = []
-for strut in cap["strut_results"]:
-    entry = strut["load_cases"][0]
-    factors.append((entry["sf"], f"strut {strut['element_index']}"))
-factors.append((cap["column_node"]["load_cases"][0]["sf"], "column node"))
-for node in cap["pile_nodes"]:
-    factors.append((node["load_cases"][0]["sf"], f"pile node {node['index']}"))
+factors = all_factors(cap)
 
 worst_factor, worst_where = min(factors)
 print(f"   {'element':<15} {'SF':>8}")
@@ -196,7 +230,7 @@ print(f"   -> worst safety factor {worst_factor:.3f} at the {worst_where}"
       f"  ->  {'CAP ADEQUATE' if worst_factor >= 1.0 else 'CAP INADEQUATE'}")
 
 # ⚠ design_tie IS AN ELEMENT INDEX, NOT A LIST POSITION. Measured here:
-# design_tie is 8 while tie_results holds 4 entries at element indices
+# design_tie is 6 while tie_results holds 4 entries at element indices
 # 5, 6, 7, 8 - so cap["tie_results"][cap["design_tie"]] raises IndexError.
 # Look it up by element_index.
 by_element = {tie["element_index"]: tie for tie in cap["tie_results"]}
@@ -228,7 +262,8 @@ print(f"   code minimum tie steel {cap['tie_minim_reinforcement']:.0f} mm2/m "
 # direct tension "t". Supply both.
 #
 # ⚠ AND DO NOT ASK IT FOR A PURE-TENSION CRACK WIDTH WITHOUT LOOKING.
-# Measured 2026-09-02 on this exact section with m = 0 and t = 540 kN/m:
+# Measured 2026-09-02 on the 1.4 m version of this section, m = 0 and
+# t = 540 kN/m:
 # BS8007 - 1987, HK Concrete - 2020, ACI224.1 - 07, IS456 - 2000 and
 # SANS 51992-1-1:2025 all return governing_crack_width EXACTLY 0.0000 with
 # meets_all_criteria TRUE - an all-clear on the one number you asked for.

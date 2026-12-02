@@ -1,7 +1,7 @@
 # ---
 # Example:  Pile cap — choose the pile layout for a column load
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes — 2026-09-02 — every row measured against the built C16 surface; the CSA reference cap's pinned values reproduce; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — every row measured against the built C16 surface on the 5.4.01 engines; the smallest adequate cap is 4 piles at 1.5 m (worst factor 1.014)
 # ---
 # The desktop program designs ONE cap at a time, so choosing the layout is
 # guesswork and retyping: how many piles, how far apart, and is the cap
@@ -95,11 +95,13 @@ print(f"  worst pile reaction  {max(f['p'] for pile in r['pile_forces'] for f in
 print(f"  worst safety factor  {worst_factor(r):.3f}")
 print(f"  minimum overhang     {r['overhang_min_required']:.3f} m of {CAP_OVERHANG:.3f} m provided")
 
-# Something a single desktop run cannot show you: across this whole
-# sweep the strut and node factors never moved. They are set by the
-# COLUMN face and the concrete grade, not by the pile layout - the layout
-# only changes how the load is shared between piles. Shrink the column
-# and the concrete checks are what fail, at any layout:
+# Something a single desktop run cannot show you: across this sweep the
+# worst strut/node factor falls as the piles move apart (4 piles: 1.014 at
+# 1.5 m down to 0.912 at 2.4 m) and falls further with more piles (5 piles:
+# 0.594 down to 0.338). A wider layout flattens the struts, and the CSA
+# strut capacity takes the strut angle (theta_s) into account, so on this
+# column only the tightest 4-pile layout keeps the concrete adequate.
+# Shrink the column and even that layout's concrete checks fail:
 narrow = prokon.v5.pile_cap.analyse(
     design_code=DESIGN_CODE,
     column_dim_x=0.5, column_dim_y=0.5,

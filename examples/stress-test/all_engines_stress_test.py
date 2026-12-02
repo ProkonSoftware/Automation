@@ -350,19 +350,23 @@ try:
     for engine, spec in ENGINES.items():
         print(f"{engine}:")
         for name in NASTY_NAMES:
+            # The FILE keeps its Greek and Chinese characters - that is what is being
+            # tested. Only the name PRINTED is escaped, because a default Windows
+            # console (cp437) cannot show them and would end the script mid-report.
+            shown_name = name.encode("ascii", "backslashreplace").decode("ascii")[:28]
             path = os.path.join(WORK, name + spec["ext"])
             saved, why, save_warned = call(engine, "save_file", path=path, overwrite=True, **spec["base"])
             if saved != "ok":
-                print(f"   {name[:28]:30s} save {saved}: {why}")
+                print(f"   {shown_name:30s} save {saved}: {why}")
                 continue
             loaded, answer, load_warned = call(engine, "load_file", path=path)
             if loaded != "ok":
-                print(f"   {name[:28]:30s} load {loaded}: {answer}")
+                print(f"   {shown_name:30s} load {loaded}: {answer}")
                 continue
             LEDGER.append((engine, "file warnings", "warnings", save_warned, load_warned))
             status, _, shown = analyse(engine, "round trip", **answer["inputs"])
             same = "identical to the original" if shown == BASELINE[engine] else "DIFFERS from the original"
-            print(f"   {name[:28]:30s} {status:8s} {shown:14s} {same if status == 'ok' else '':26s}"
+            print(f"   {shown_name:30s} {status:8s} {shown:14s} {same if status == 'ok' else '':26s}"
                   f" warnings: save {save_warned}, load {load_warned}")
 finally:
     shutil.rmtree(WORK, ignore_errors=True)

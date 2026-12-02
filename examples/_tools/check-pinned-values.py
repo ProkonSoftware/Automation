@@ -103,9 +103,13 @@ PINS = {
         ("max_bearing_pressure", 182.9047150569886),
         ("load_cases[0].shear.vcx", 0.3568429018580138),
     ]),
+    # REPINNED 2026-12-02 to the 5.4.01 engine, which is the oracle. C16's PR 1658 works
+    # out phi_c and theta_s per CSA strut, so Cr moved 2064.6284818393965 -> 1337.30...
+    # (this cap's strut now FAILS, SF 0.855) and the overhang 0.226 -> 0.0377 m. C16's
+    # own suite pins the same values.
     "pile_cap": ("pile_cap_quickstart.py", [
-        ("overhang_min_required", 0.226),
-        ("strut_results[0].load_cases[0].cr", 2064.6284818393965),
+        ("overhang_min_required", 0.037668313824835535),
+        ("strut_results[0].load_cases[0].cr", 1337.3023603920399),
         ("column_node.load_cases[0].pr", 4143.75),
         ("pile_nodes[0].load_cases[0].pr", 3583.7718),
         ("tie_minim_reinforcement", 2400),
@@ -119,9 +123,12 @@ PINS = {
         ("uo", 1600),
         ("critical_perimeters[0].asv", 2519.6003848228493),
     ]),
+    # REPINNED 2026-12-02 to the 5.4.01 engine, which is the oracle: C11's commit
+    # 00737eb ("refine steel search") moved ast 4521.012783203123 -> 4520.812537841797.
+    # C11's own engine-fresh-golden.json pins the same value.
     "rectangular_column": ("rectangular_column_quickstart.py", [
-        ("options[0].ast", 4521.012783203123),
-        ("options[0].perc", 2.8249267578124986),
+        ("options[0].ast", 4520.812537841797),
+        ("options[0].perc", 2.8248016357421872),
     ]),
     # ⚠ REPINNED 2026-09-10, AND THE OLD PINS COULD NOT SIMPLY BE RE-MEASURED.
     # This engine's analyse used to design a one-metre STRIP from four moments you

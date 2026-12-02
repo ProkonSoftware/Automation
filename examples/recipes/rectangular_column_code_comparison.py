@@ -1,7 +1,7 @@
 # ---
 # Example:  Rectangular column — the same column through twelve design codes
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes — 2026-09-02 — six of the twelve rows match values pinned against the desktop in the C11 test suite; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — every figure quoted in the comments is what the table prints on the 5.4.01 engines; the pre-5.4.01 desktop values are kept beside them for reference
 # ---
 # One column, one load set, twelve design codes, one run. On the desktop
 # this is twelve sessions of retyping; here it is a loop and a table.
@@ -102,14 +102,19 @@ print(f"\nLightest: {lightest['design code']} at {lightest['Ast [mm2]']:.0f} mm2
 print(f"Heaviest: {heaviest['design code']} at {heaviest['Ast [mm2]']:.0f} mm2")
 print(f"Spread across the twelve codes: {100 * spread:.0f} %")
 
-# Six of these rows are pinned against the desktop program in the C11
-# parity suite, so the table is anchored rather than merely consistent:
-#   SABS 0100 - 2000    4521.0    (desktop 4521)
-#   BS8110 - 1997       4521.0    (desktop 4521)
-#   Eurocode 2 - 2004   4385.4    (desktop 4385)
-#   ACI 318 - 2019      3246.3    (desktop 3246)
-#   AS3600 - 2018       4323.9    (desktop 4324)
-#   IS:456 - 2000       5835.6    (desktop 5836)
+# These rows were once pinned against the desktop program in the C11
+# parity suite. The 5.4.01 engine refines its steel search (C11 commit
+# 00737eb), which moved the rows by at most 2.3 mm2; the engine is the
+# reference, so the figures below are what this table prints today, with
+# the pre-5.4.01 desktop value beside each:
+#   SABS 0100 - 2000    4520.8    (pre-5.4.01 desktop 4521)
+#   BS8110 - 1997       4520.8    (pre-5.4.01 desktop 4521)
+#   Eurocode 2 - 2004   3890.0    (pre-5.4.01 desktop pin quoted here as 4385;
+#                                  this table never printed that - it gave
+#                                  3888.2 before 5.4.01 - so it is no anchor)
+#   ACI 318 - 2019      3246.8    (pre-5.4.01 desktop 3246)
+#   AS3600 - 2018       4326.2    (pre-5.4.01 desktop 4324)
+#   IS:456 - 2000       5835.8    (pre-5.4.01 desktop 5836)
 # SABS 0100 - 2000 and BS8110 - 1997 agreeing exactly is correct on THIS
 # column, not a bug: the two code paths are the same expression
 # rearranged and they coincide whenever the X and Y covers are equal.

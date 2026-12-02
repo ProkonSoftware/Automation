@@ -1,7 +1,7 @@
 # ---
 # Example:  The N-M interaction chart, drawn from the engine instead of a handbook
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes - 2026-09-04 - the pinned SABS 400 x 400 column reproduces its ast and perc; every one of the 377 interaction points measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the pinned SABS 400 x 400 column reproduces its ast and perc on the 5.4.01 engines; every one of the 110 interaction points measured on prokon-automation.exe
 # ---
 # Every concrete handbook carries a page of column interaction charts:
 # axial load up the side, moment along the bottom, one curve per steel
@@ -9,7 +9,7 @@
 # interpolate for yours.
 #
 # C11 will draw one for YOUR section, YOUR concrete, YOUR effective length
-# and YOUR code, in about a minute. This script sweeps 377 (N, M) points,
+# and YOUR code, in about a minute. This script sweeps 110 (N, M) points,
 # contours the steel the engine asks for, and the contours ARE the
 # interaction curves - a 2 % contour is the locus of every load the
 # section carries with 2 % steel.
@@ -24,10 +24,13 @@
 #   THE 0.4 % FLOOR. A wide region of the map needs no calculated steel at
 #   all; the code's detailing minimum governs, and the map is flat there.
 #
-#   THE ENGINE'S OWN CEILING. Past the section's capacity C11 returns
-#   15.4 % - measured identical on 600x400, 500x500 and 900x300, so it is
-#   a fixed ceiling and not a design. A script that reads options[0] and
-#   moves on gets a number back and never learns it has no column.
+#   NO CEILING SHORT OF THE WHOLE SECTION. C11 applies no code maximum.
+#   At 20 MN it asks for 21.79 % on 600x400, 20.36 % on 500x500 and
+#   18.90 % on 900x300 - three different numbers, every one reported
+#   all_pass = True - and it only stops when the steel fills the whole
+#   gross area, at 100 %. A script that reads options[0] and moves on gets
+#   a "passing" design back and never learns it is not a buildable column.
+#   The code's maximum is yours to apply.
 #
 # Uses matplotlib and numpy, both bundled with Prokon's Python runtime.
 
@@ -79,7 +82,7 @@ FY = 450.0
 EFFECTIVE = 3500.0        # effective length, both axes [mm]
 
 MAX_STEEL = 6.0           # BS8110 3.12.6.2, a vertically cast column
-CEILING = 15.4            # the engine's own saturation value, measured
+CEILING = 100.0           # the engine stops only when steel fills the section, measured
 
 MOMENTS = np.arange(0.0, 901.0, 100.0)       # 10 kNm
 AXIALS = np.arange(0.0, 7001.0, 700.0)       # 11 kN
@@ -105,8 +108,8 @@ print(f"  grid: {len(MOMENTS)} moments x {len(AXIALS)} loads "
 
 # -- The anchor ---------------------------------------------------------
 # The C11 suite's own desktop-checked column, before anything else.
-PINNED_AST = 4521.012783203123
-PINNED_PERC = 2.8249267578124986
+PINNED_AST = 4520.812537841797      # 5.4.01 engine; 4521.012783203123 before its refined steel search
+PINNED_PERC = 2.8248016357421872    # 5.4.01 engine; 2.8249267578124986 before
 envelope = prokon.v5.rectangular_column.analyse(
     design_code="SABS 0100 - 2000", h=400.0, b=400.0, dc_x=40.0, dc_y=40.0,
     fcu=30.0, fy=450.0, lex=4000.0, ley=4000.0,
@@ -132,8 +135,8 @@ NO_ANSWER_HERE = ("invalid_input", "no_solution")
 not_answered = []
 
 
-def steel(axial, mx, my=0.0, h=DEPTH, b=WIDTH):
-    """Steel percentage for one (N, Mx, My), or None if the engine refuses.
+def design(axial, mx, my=0.0, h=DEPTH, b=WIDTH):
+    """The first option for one (N, Mx, My), or None if the engine refuses.
 
     ⚠ m2y IS REQUIRED even for uniaxial bending. C11 refuses a load case
     that names m2x without m2y - "load_cases[0] has no m2y" - rather than
@@ -155,7 +158,13 @@ def steel(axial, mx, my=0.0, h=DEPTH, b=WIDTH):
                                                  refusal.code))
         return None
     options = result["options"]
-    return options[0]["perc"] if options else None
+    return options[0] if options else None
+
+
+def steel(axial, mx, my=0.0, h=DEPTH, b=WIDTH):
+    """Steel percentage for one (N, Mx, My), or None if the engine refuses."""
+    found = design(axial, mx, my, h=h, b=b)
+    return found["perc"] if found is not None else None
 
 
 # -- Sweep the plane ----------------------------------------------------
@@ -173,8 +182,9 @@ for column, moment in enumerate(MOMENTS):
 
 usable = np.where(percent < CEILING - 1e-9, percent, np.nan)
 peak = float(np.nanmax(usable))
+over_code = int(np.count_nonzero(usable > MAX_STEEL))
 print(f"\nSWEPT   {int(np.count_nonzero(~np.isnan(percent)))} points answered,"
-      f" {saturated} of them at the engine's {CEILING} % ceiling")
+      f" {saturated} of them with steel filling the whole section")
 if not_answered:
     print(f"        {len(not_answered)} call(s) did not answer for a reason "
           f"that is NOT about")
@@ -185,14 +195,19 @@ print(f"        the heaviest REAL design on the map is {peak:.2f} % steel")
 if peak < MAX_STEEL:
     print(f"   -> and that is BELOW the code's {MAX_STEEL:.0f} % maximum, so "
           f"on this section")
-    print("      the code limit never binds. The boundary you can actually")
-    print("      reach is the engine's ceiling, and the map jumps from")
-    print(f"      {peak:.2f} % straight to {CEILING} % with nothing between -")
-    print("      which is what the hatched edge on the chart is.")
+    print("      the code limit never binds on this grid.")
+else:
+    print(f"   -> and that is ABOVE the code's {MAX_STEEL:.0f} % maximum: "
+          f"{over_code} point(s) on the map")
+    print(f"      ask for more than {MAX_STEEL:.0f} %, and the engine designed every one.")
+    print("      The code maximum is the boundary you actually have to")
+    print("      respect, and the engine does not draw it - this script does,")
+    print("      as the red contour on the chart.")
 
-# -- The ceiling, and the control on it ---------------------------------
-# CLAIM: 15.4 % is a fixed ceiling, the same on any section, and it means
-# "no design" rather than "a very heavily reinforced design".
+# -- No ceiling, and the control on it ----------------------------------
+# CLAIM: C11 applies no maximum steel percentage. Far past anything a code
+# allows it still returns a design and reports all_pass = True; it stops
+# only when the steel fills the whole gross area (perc = 100).
 #
 # CONTROL: the same call on a load each section really carries must return
 # three DIFFERENT numbers - otherwise the reading is constant and says
@@ -201,28 +216,47 @@ if peak < MAX_STEEL:
 # because that is the code's detailing floor, so the output could not move
 # whatever the section was. A control has to vary something the reading
 # can respond to.
-CEILING_LOAD = 20_000.0
+OVER_LOAD = 20_000.0
+FULL_LOAD = 200_000.0
 CONTROL_N, CONTROL_M = 4500.0, 500.0
-print("\nTHE ENGINE'S CEILING - AND WHY perc ALONE IS NOT A VERDICT")
-print(f"   {'section':>15} {'at 20 MN':>10}   "
+print("\nNO CEILING BELOW 100 % - AND WHY all_pass ALONE IS NOT A VERDICT")
+print(f"   {'section':>15} {'at 20 MN':>10} {'all_pass':>9} {'at 200 MN':>10}   "
       f"{'at ' + format(CONTROL_N / 1000, '.1f') + ' MN':>10}")
+over_readings = []
+full_readings = []
 for h, b in ((600.0, 400.0), (500.0, 500.0), (900.0, 300.0)):
-    over = steel(CEILING_LOAD, 300.0, h=h, b=b)
+    over = design(OVER_LOAD, 300.0, h=h, b=b)
+    full = steel(FULL_LOAD, 300.0, h=h, b=b)
     real = steel(CONTROL_N, CONTROL_M, h=h, b=b)
+    if over is not None:
+        over_readings.append(over)
+    full_readings.append(full)
     # A section the engine did not answer has no reading, and printing one
     # anyway is how a table starts lying about its own control.
     print(f"   {h:.0f} x {b:.0f}".rjust(18)
-          + (f" {over:>9.2f} %" if over is not None else f"{'refused':>11}")
-          + (f" {real:>9.2f} %" if real is not None else f"{'refused':>11}"))
-print(f"   -> {CEILING} % on all three, to the same digits, on sections of")
-print("      different area - so it is a CEILING in the engine, not an")
-print("      answer about the section. The right-hand column is the")
-print("      positive control: on a load each section really carries, the")
-print("      same call returns three DIFFERENT numbers, so the reading can")
-print("      tell the two states apart.")
-print("   -> and C11 publishes no code limit of its own. Compare what it")
-print(f"      asks for against your code's maximum ({MAX_STEEL:.0f} % here)")
-print("      yourself, exactly as you would on the desktop's output.")
+          + (f" {over['perc']:>8.2f} % {str(over['all_pass']):>9}"
+             if over is not None else f"{'refused':>21}")
+          + (f" {full:>8.2f} %" if full is not None else f"{'refused':>11}")
+          + (f" {real:>10.2f} %" if real is not None else f"{'refused':>13}"))
+passing_over = [o for o in over_readings
+                if o["all_pass"] and o["perc"] > MAX_STEEL]
+print(f"   -> at 20 MN, {len(passing_over)} of 3 sections come back over the "
+      f"code's {MAX_STEEL:.0f} %")
+print("      AND reported all_pass = True. The numbers differ section to")
+print("      section, so they are real designs, not a fixed ceiling - but")
+print("      they are not columns anyone could build. all_pass is the")
+print("      engine's capacity check, not the code's steel limit.")
+filled = sum(1 for full in full_readings
+             if full is not None and abs(full - CEILING) < 1e-9)
+print(f"   -> at 200 MN, {filled} of 3 sections come back with the steel")
+print(f"      filling the whole gross area ({CEILING:.0f} %): that is the only")
+print("      place the engine stops.")
+print("   -> the right-hand column is the positive control: on a load each")
+print("      section really carries, the same call returns three DIFFERENT")
+print("      numbers, so the reading responds to the section.")
+print("   -> so compare what C11 asks for against your code's maximum")
+print(f"      ({MAX_STEEL:.0f} % here) yourself, exactly as you would on the "
+      f"desktop's output.")
 
 # -- The tension-governed nose ------------------------------------------
 print("\nSTEEL IS NOT MONOTONIC IN AXIAL LOAD")
@@ -264,7 +298,7 @@ for level, (axial, moment) in enumerate(STACK):
               f"{'refused':>9}")
         continue
     if abs(found - CEILING) < 1e-9:
-        verdict = "NO SECTION - engine at its ceiling"
+        verdict = "NO SECTION - steel fills the whole section"
     elif found > MAX_STEEL:
         verdict = f"over the code's {MAX_STEEL:.0f} %"
     else:
@@ -294,9 +328,10 @@ curves = chart.contour(grid_m, grid_n, usable, levels=levels,
                        colors="0.15", linewidths=1.1)
 chart.clabel(curves, fmt="%.1f %%", fontsize=8)
 
-# The envelope you can actually reach. On this section the engine's
-# ceiling arrives before the code's maximum does, so the red line is drawn
-# on whichever one binds - and the print above says which.
+# The envelope you can actually reach. The engine applies no maximum, so
+# when the map goes past the code's maximum the red line is that contour;
+# only if it never does is the red line the edge of what was answered -
+# and the print above says which.
 if peak > MAX_STEEL:
     limit = chart.contour(grid_m, grid_n, usable, levels=[MAX_STEEL],
                           colors="red", linewidths=2.6)
@@ -306,8 +341,8 @@ else:
     reachable = np.where(np.isnan(usable), 1.0, 0.0)
     edge = chart.contour(grid_m, grid_n, reachable, levels=[0.5],
                          colors="red", linewidths=2.6)
-    chart.clabel(edge, fmt={0.5: f"engine ceiling ({peak:.1f} % is the "
-                                 f"heaviest real design)"}, fontsize=9)
+    chart.clabel(edge, fmt={0.5: f"edge of the engine's answers ({peak:.1f} % "
+                                 f"is the heaviest design)"}, fontsize=9)
 
 drawn = [(m, n) for m, n, p in path if p is not None]
 chart.plot([m for m, _ in drawn], [n for _, n in drawn],

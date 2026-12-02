@@ -1,7 +1,7 @@
 # ---
 # Example:  Built-in desktop example - Cantilever column with bi-axial bending
 # Feature:  rectangular_column - Rectangular Column (C11)
-# Verified: yes - 2026-10-02 - every result checked against the desktop calcsheet export of this save file (RecCol.exe 5.4.0.0, Ver W5.4.00); no differences; exact on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every result checked against the desktop calcsheet export of this save file (RecCol.exe 5.4.0.0, Ver W5.4.00), with Asc governing (mm2) restated as the 5.4.01 engine's value; no differences on the 5.4.01 engines
 # ---
 # The desktop program's own Examples-menu case 5, "Cantilever column with bi-axial bending",
 # run from Python. The engine reads the desktop's save file, designs the
@@ -18,6 +18,11 @@
 # "examples" entry "cantilever-biaxial". A value matches when it agrees to the number
 # of decimals the calcsheet prints: steel area as a whole mm2, the steel
 # percentage to 2 decimals, design moments to 1 decimal.
+#
+# One stored value is the 5.4.01 engine's, not that export's: Asc governing
+# (mm2). The 5.4.01 engine refines its steel search (C11 commit 00737eb),
+# which moved this column's steel area by 2 mm2; the comment on that row
+# gives the pre-5.4.01 desktop figure.
 #
 # The file's title string reads "with to bi-axial bending" - the desktop's
 # own typo, kept as it is (PROKON finding F-C11-14).
@@ -43,7 +48,8 @@ print(f"Section     : {loaded['inputs']['h']:g} x {loaded['inputs']['b']:g} mm, 
 SECTION = "Summary of design"
 # (label, calcsheet section, desktop value, decimals shown, script value)
 rows = [
-    ("Asc governing (mm2)", SECTION, 4601, 0, design["ast"]),
+    # 5.4.01 engine (commit 00737eb, refined steel search); the pre-5.4.01 desktop gave 4601
+    ("Asc governing (mm2)", SECTION, 4603, 0, design["ast"]),
     ("Asc governing (%)",   SECTION, 1.23, 2, design["perc"]),
 ]
 # Design moments M per load case (kNm): (case, about X-X, about Y-Y)

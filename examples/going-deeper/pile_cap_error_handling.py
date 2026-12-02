@@ -1,7 +1,7 @@
 # ---
 # Example:  Error handling — what a failed call looks like, and how to branch on it
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes — 2026-09-09 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe
+# Verified: yes — 2026-12-02 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, and every adequacy verdict, on the 5.4.01 engines
 # ---
 # Every failure raises one exception type, prokon.v5.ProkonError, carrying:
 #   .category  what KIND of problem  ("invalid_input", "no_solution", ...)
@@ -27,9 +27,12 @@
 
 import prokon.v5
 
+# A cap that passes: on the 5.4.01 engine every strut and node factor is
+# at least 1 (worst 1.231). The same cap under a 500 mm column - the CSA
+# reference cap - fails its struts at 0.855, so it is not used as "good".
 GOOD = dict(
     design_code="CSA-A23.3:2019",
-    column_dim_x=0.5, column_dim_y=0.5,
+    column_dim_x=0.6, column_dim_y=0.6,
     no_of_piles=4, pile_dia=0.6, pile_spacing=1.8, pile_tolerance=0.05,
     cap_thickness=1.2, cap_overhang=0.3, bottom_rebar_depth=0.1,
     fc=30.0, fy=400.0,
@@ -210,8 +213,8 @@ print(f"   column node Pf = {node['pf']:.0f} kN  Pr = {node['pr']:.0f} kN  "
 print("   Nothing in the result says 'inadequate'. Test SF >= 1 yourself.")
 
 # --- 8. And the verdict is CODE-SPECIFIC. The same cap, the same load,
-#        four design codes: adequate under one, inadequate under three —
-#        every one of them a successful call:
+#        four of its five design codes: adequate under two (CSA, ACI), inadequate under
+#        two (Eurocode 2, SABS 0100) — every one of them a successful call:
 print()
 for code in ("CSA-A23.3:2019", "ACI 318 - 2019",
              "Eurocode 2 - 2004", "SABS 0100 - 2000"):
@@ -224,8 +227,9 @@ for code in ("CSA-A23.3:2019", "ACI 318 - 2019",
           f"{'OK' if worst >= 1.0 else 'CAP INADEQUATE'}")
 
 # --- 9. Three status keys look like the checks you want. They are not.
-#        Measured over 384 caps — four codes x 2..5 piles x a grid of
-#        loads, moments and horizontals — `has_uplift` was NEVER True,
+#        Measured 2026-12-02 over 160 caps — all five codes x 2..5 piles
+#        x P of 1000 or 4000 kN x mx of 0 or 300 kNm x hx of 0 or 200 kN,
+#        on this file's GOOD cap, none refused — `has_uplift` was NEVER True,
 #        `is_stable` never False, `geometry_is_valid` never False and
 #        `column_node` never None. Uplift ARRIVES AS THE REFUSAL in
 #        section 6, so by the time you hold a result there is none:
@@ -276,19 +280,23 @@ print(f"     tie_minim_reinforcement = {r['tie_minim_reinforcement']} mm2/m "
 # --- 11. Two more numbers that do not mean what they look like.
 #        `overhang_min_required` is a check the engine performs FOR you to
 #        read, not one it enforces: supply less and the cap is designed
-#        anyway, with geometry_is_valid still True.
-r = prokon.v5.pile_cap.analyse(**{**GOOD, "cap_overhang": 0.10})["result"]
+#        anyway, with geometry_is_valid still True. At 4000 kN this cap
+#        needs only 0.038 m, under the 0.1 m the engine accepts at all, so
+#        the load here is 4800 kN, where it needs 0.225 m.
+SHORT = {**GOOD, "cap_overhang": 0.10, "load_cases": [
+    {"name": "ULS", "load_factor": 1.0, "p": 4800.0}]}
+r = prokon.v5.pile_cap.analyse(**SHORT)["result"]
 print(f"\n11) overhang 0.100 m supplied against "
       f"{r['overhang_min_required']:.3f} m required: designed, "
       f"geometry_is_valid = {r['geometry_is_valid']}")
 
 # --- 11b. And the strut factors arrive ROUNDED. Cf comes at 2 decimals
 #        and SF at 3, while Cr and every bearing-node value are full
-#        precision — so a strut whose true Cr/Cf is 0.9995 publishes
+#        precision — so a strut whose true Cr/Cf is 0.9996 publishes
 #        SF = 1, and a bare `sf >= 1` test passes it. Recompute the
 #        ratio when the margin is what you are deciding on:
 print()
-for p in (5280.0, 5281.0, 5283.0, 5285.0):
+for p in (4924.0, 4925.0, 4926.0, 4927.0, 4928.0):
     r = prokon.v5.pile_cap.analyse(**{**GOOD, "load_cases": [
         {"name": "ULS", "load_factor": 1.0, "p": p}]})["result"]
     s = r["strut_results"][0]["load_cases"][0]
@@ -335,10 +343,10 @@ def try_analyse(**inputs):
 
 print()
 for label, inputs in (
-        ("the reference cap", GOOD),
+        ("the 600 mm column cap", GOOD),
         ("450 mm column, 6000 kN", BAD),
         ("uplift", UPLIFT),
-        ("overhang 0.10 m", {**GOOD, "cap_overhang": 0.10}),
+        ("overhang 0.1 m, 4800 kN", SHORT),
         ("SABS 0100 - 2000", {**GOOD, "design_code": "SABS 0100 - 2000"}),
         ("a mistyped code", {**GOOD, "design_code": "CSA A23.3"})):
     result, reason = try_analyse(**inputs)

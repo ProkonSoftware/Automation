@@ -1,7 +1,7 @@
 # ---
 # Example:  A column schedule a detailer can work from
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes - 2026-09-02 - the reference column reproduces its pinned 4521.0 mm2 / 2.825 %; every level measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the reference column reproduces its pinned 4520.8 mm2 / 2.825 % on the 5.4.01 engines; every level measured on prokon-automation.exe
 # ---
 # A column schedule is a grid: column marks across, levels down, and in
 # each cell the section and the bars. It is one of the most re-typed
@@ -13,7 +13,8 @@
 # recipe writes them all and marks the one it recommends.
 #
 # ⚠ AND IT TESTS THE PERCENTAGE AGAINST A LIMIT YOU CHOOSE. C11 reports a
-# design at 15.4 % steel and has_feasible_design TRUE - measured in
+# 400 x 400 column under 100000 kN as a design at 100 % steel with
+# has_feasible_design TRUE - measured in
 # design-studies/rectangular_column_interaction.py. The engine's own
 # ceiling is not a design limit, so the limit here is an input at the top
 # of the file.
@@ -57,7 +58,7 @@ anchor = prokon.v5.rectangular_column.analyse(
     bracing_x="Braced", bracing_y="Braced", betad=0.6, deltas=1.0,
     load_cases=[{"n": 1500, "m2x": 250, "m1x": 150, "m2y": 150, "m1y": 90},
                 {"n": 2000, "m2x": 125, "m1x": 75, "m2y": 90, "m1y": 55}])["result"]
-PINNED = (4521.012783203123, 2.8249267578124986)
+PINNED = (4520.812537841797, 2.8248016357421872)   # 5.4.01 engine (refined steel search)
 measured = (anchor["options"][0]["ast"], anchor["options"][0]["perc"])
 print(f"\n  anchor: the pinned reference column")
 print(f"    ast  {measured[0]!r}   pinned {PINNED[0]!r}")

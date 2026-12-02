@@ -3,7 +3,7 @@
 # Feature:  rectangular_slab + punching_shear + rectangular_column + pad_footing
 #           (C04 Rectangular Slab + C23 Punching Shear + C11 Rectangular Column
 #            + C15 Pad Footing)
-# Verified: yes - 2026-09-10 - every number measured on prokon-automation.exe across all four engines; load path asserted in-script
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe across all four engines, on the 5.4.01 engines; load path asserted in-script
 # ---
 # THIS IS THE SCRIPT THE SINGLE BINARY EXISTS FOR. One 7.5 m flat-slab bay
 # is followed from the top of the slab to the bottom of the footing, and

@@ -1,7 +1,7 @@
 # ---
 # Example:  How many piles? The cap grows faster than you expect
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes - 2026-09-09 - carbon arithmetic reproduces the published IStructE worked example (in-script assert); every engine figure measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - carbon arithmetic reproduces the published IStructE worked example (in-script assert); every engine figure measured on the 5.4.01 engines (4 piles adequate, 5 piles CAP INADEQUATE at SF 0.477)
 # ---
 # Adding a pile spreads the load, which sounds cheap. It is not: pile
 # SPACING is a multiple of the pile diameter, so every extra pile pushes
@@ -17,6 +17,12 @@
 # the sweep below fixes a working capacity per pile and discards any
 # arrangement that overloads them. Without that constraint the answer is
 # trivially "one pile" and means nothing.
+#
+# AND ONLY WITH AN ADEQUATE CAP. A cap whose struts or nodes fail (any
+# safety factor below 1) still comes back as a normal, successful analysis,
+# so the sweep reads the factors itself and discards an inadequate cap too.
+# Here the 5-pile cap fails that check; under a 500 mm column (instead of
+# the 600 mm used) every count's cap fails it on the 5.4.01 engine.
 #
 # WHAT IT COUNTS. A1-A3 carbon for one pile group: the cap concrete, the
 # pile concrete over an assumed length, and the tie steel C16 designs.
@@ -59,7 +65,8 @@ PILE_DIA = 0.6               # m
 PILE_LENGTH = 18.0           # m, assumed, and it dominates the pile carbon
 CAP_THICKNESS = 1.2          # m
 SPACING = 1.8                # m, 3 x diameter
-COLUMN = 0.5                 # m square
+COLUMN = 0.6                 # m square (on the 5.4.01 engine a 500 mm
+                             # column leaves every count's struts inadequate)
 FC = 30.0
 FY = 400.0
 
@@ -138,23 +145,32 @@ for count in COUNTS:
 
     per_pile = LOAD / count
     money = carbon(count, cap_x, cap_y, tie_area, tie_length)
+    # The cap must also be ADEQUATE: every strut and node safety factor at
+    # least 1. An inadequate cap is still a normal, successful analysis, so
+    # the script has to check the numbers itself.
+    worst_sf = min(
+        [lc["sf"] for e in result["strut_results"] for lc in e["load_cases"]]
+        + [lc["sf"] for lc in result["column_node"]["load_cases"]]
+        + [lc["sf"] for nd in result["pile_nodes"] for lc in nd["load_cases"]])
+    adequate = worst_sf >= 1.0
     works = (result["is_stable"] and result["geometry_is_valid"]
-             and per_pile <= PILE_CAPACITY)
+             and per_pile <= PILE_CAPACITY and adequate)
 
     rows.append(dict(count=count, cap_x=cap_x, cap_y=cap_y, tie_area=tie_area,
                      tie_length=tie_length, per_pile=per_pile, works=works,
-                     **money))
+                     worst_sf=worst_sf, **money))
 
     print(f"   {count:>3} {cap_x:>5.2f} x {cap_y:<4.2f} {money['cap_m3']:>7.2f} "
           f"{money['pile_m3']:>7.2f} {tie_area:>8.0f} {per_pile:>9.0f} "
           f"{money['total']:>8.0f}"
           + ("" if works else "   OVERLOADED" if per_pile > PILE_CAPACITY
+             else f"   CAP INADEQUATE (SF {worst_sf:.3f})" if not adequate
              else "   UNSTABLE"))
 
 usable = [row for row in rows if row["works"]]
 best = min(usable, key=lambda row: row["total"])
 print(f"   -> {len(usable)} of {len(rows)} counts carry the load within the")
-print(f"      assumed pile capacity.")
+print(f"      assumed pile capacity AND give an adequate cap.")
 print(f"   -> LOWEST CARBON: {best['count']} piles, "
       f"{best['cap_x']:.2f} x {best['cap_y']:.2f} m cap, "
       f"{best['total']:.0f} kgCO2e")
@@ -188,7 +204,11 @@ for length in (12.0, 18.0, 24.0, 30.0):
              + best["steel"])
     print(f"   pile length {length:>4.0f} m -> {total:>7.0f} kgCO2e "
           f"({pile_m3 * DENSITY_CONCRETE * ECF_CONCRETE / total:.0%} piles)")
-spread = max(usable, key=lambda row: row["total"])["total"] - best["total"]
+# The count's worth: the lowest-carbon adequate layout against the heaviest
+# layout the piles can carry, counted even when its cap is inadequate as
+# drawn (here the 5-pile cap, at a worst safety factor of 0.477).
+spread = (max((row for row in rows if row["per_pile"] <= PILE_CAPACITY),
+              key=lambda row: row["total"])["total"] - best["total"])
 length_spread = (best["count"] * np.pi * PILE_DIA ** 2 / 4.0 * 18.0
                  * DENSITY_CONCRETE * ECF_CONCRETE)
 print(f"   -> choosing the pile COUNT well is worth about {spread:.0f} kgCO2e")
@@ -248,7 +268,9 @@ left.bar(counts, steel_c, width=0.6, bottom=pile_c + cap_c,
          label="tie steel", color="#c86e5a")
 for row in rows:
     if not row["works"]:
-        left.text(row["count"], row["total"] + 60.0, "over\ncapacity",
+        left.text(row["count"], row["total"] + 60.0,
+                  "over\ncapacity" if row["per_pile"] > PILE_CAPACITY
+                  else "cap\ninadequate",
                   ha="center", fontsize=8, color="#c0392b")
 left.axvline(best["count"], color="#1a7f4b", ls="--", lw=1.5)
 left.set_xlabel("number of piles")

@@ -1,10 +1,12 @@
 # ---
 # Example:  Pile cap — your first analysis
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes — 2026-09-02 — cap size, pile reaction, strut and node values match the C16 test suite; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — cap size, pile reaction, strut and node values match the C16 test suite on the 5.4.01 engines (the 500 mm column cap's strut fails at SF 0.855; the 600 mm column cap passes at 1.231)
 # ---
 # Design a four-pile cap by strut and tie, straight from Python. One call
-# with named inputs, a plain dictionary of results back.
+# with named inputs, a plain dictionary of results back. The first cap
+# FAILS its strut check; the second, under a larger column, passes - so you
+# see both what an inadequate result and an adequate one look like.
 #
 # NOTE: every length on this feature is in METRES — cap, piles and column
 # alike — matching the desktop program's own input page.
@@ -35,7 +37,7 @@ result = prokon.v5.pile_cap.analyse(
 
 # The cap plan size is derived from the layout you gave, not entered.
 print(f"Cap size          {result['cap_dim_x']:.2f} x {result['cap_dim_y']:.2f} m")   # 3.00 x 3.00 m
-print(f"Overhang needed   {result['overhang_min_required']:.3f} m "                   # 0.226 m
+print(f"Overhang needed   {result['overhang_min_required']:.3f} m "                   # 0.038 m
       f"(supplied 0.300 m)")
 
 # Pile reactions - one row per pile, one entry per combined load case.
@@ -48,8 +50,8 @@ for index, pile in enumerate(result["pile_forces"]):
 # ratio. The section is adequate when every ratio is at least 1 - the
 # engine reports the numbers and leaves that judgement to you.
 strut = result["strut_results"][0]["load_cases"][0]
-print(f"\nStrut     Cf = {strut['cf']:.0f} kN   Cr = {strut['cr']:.0f} kN   "         # 1564 / 2065
-      f"SF = {strut['sf']:.3f}")                                                      # 1.320
+print(f"\nStrut     Cf = {strut['cf']:.0f} kN   Cr = {strut['cr']:.0f} kN   "         # 1564 / 1337
+      f"SF = {strut['sf']:.3f}")                                                      # 0.855 - FAILS
 
 node = result["column_node"]["load_cases"][0]
 print(f"Column node   Pf = {node['pf']:.0f} kN   Pr = {node['pr']:.0f} kN   "         # 4000 / 4144
@@ -64,8 +66,12 @@ worst = min(
     + [lc["sf"] for lc in result["column_node"]["load_cases"]]
     + [lc["sf"] for node_ in result["pile_nodes"] for lc in node_["load_cases"]]
 )
-print(f"\nWorst factor over every strut and node: {worst:.3f}  ->  "                  # 1.036
-      f"{'OK' if worst >= 1.0 else 'CAP INADEQUATE'}")
+print(f"\nWorst factor over every strut and node: {worst:.3f}  ->  "                  # 0.855
+      f"{'OK' if worst >= 1.0 else 'CAP INADEQUATE'}")                                # CAP INADEQUATE
+# An inadequate cap is still a normal, successful analysis: nothing was
+# refused and nothing warned. Only the numbers say it fails - so always
+# check them. The struts fail here; the column node (1.036) and pile node
+# (3.584) pass.
 
 # Tie forces: ties are the NEGATIVE (tension) elements of the element
 # grid. tie_results now carries real per-tie tf and as_required values as
@@ -78,3 +84,28 @@ for element in result["tie_element_indices"]:
 
 print(f"\nCode minimum bottom reinforcement: "
       f"{result['tie_minim_reinforcement']:.0f} mm2/m")                               # 2400 mm2/m
+
+# The fix: the same cap, piles and load under a 600 x 600 column. With the
+# larger column the strut capacity and the column node capacity both rise,
+# and this time every factor is at least 1.
+bigger = prokon.v5.pile_cap.analyse(
+    design_code="CSA-A23.3:2019", column_dim_x=0.6, column_dim_y=0.6,
+    no_of_piles=4, pile_dia=0.6, pile_spacing=1.8, pile_tolerance=0.05,
+    cap_thickness=1.2, cap_overhang=0.3, bottom_rebar_depth=0.1,
+    fc=30.0, fy=400.0,
+    load_cases=[{"name": "ULS", "load_factor": 1.0, "p": 4000.0}],
+)["result"]
+strut = bigger["strut_results"][0]["load_cases"][0]
+node = bigger["column_node"]["load_cases"][0]
+worst = min(
+    [lc["sf"] for element in bigger["strut_results"] for lc in element["load_cases"]]
+    + [lc["sf"] for lc in bigger["column_node"]["load_cases"]]
+    + [lc["sf"] for node_ in bigger["pile_nodes"] for lc in node_["load_cases"]]
+)
+print(f"\nSame cap, 600 x 600 column:")
+print(f"Strut     Cf = {strut['cf']:.0f} kN   Cr = {strut['cr']:.0f} kN   "
+      f"SF = {strut['sf']:.3f}")                                                      # 1564 / 1926, 1.231
+print(f"Column node   Pf = {node['pf']:.0f} kN   Pr = {node['pr']:.0f} kN   "
+      f"SF = {node['sf']:.3f}")                                                       # 4000 / 5967, 1.492
+print(f"Worst factor over every strut and node: {worst:.3f}  ->  "                    # 1.231
+      f"{'OK' if worst >= 1.0 else 'CAP INADEQUATE'}")                                # OK

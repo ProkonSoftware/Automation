@@ -1,7 +1,7 @@
 # ---
 # Example:  One pile cap, a growing load - and three checks that favour OPPOSITE codes
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes - 2026-09-07 - the CSA reference cap reproduces its pinned overhang, strut capacity, both node capacities and its minimum tie steel exactly; every load measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the CSA reference cap reproduces its pinned overhang, strut capacity, both node capacities and its minimum tie steel exactly on the 5.4.01 engines; all five C16 codes answer; SABS 0100 against SANS 51992-1-1 measured at every load (SANS identical to Eurocode 2 - 2004 throughout)
 # ---
 # ONE cap. FOUR piles. ONE thing changes: the column load.
 #
@@ -12,10 +12,12 @@
 #
 # THE CODES ------------------------------------------------------------
 #
-# SABS 0100 - 2000 against Eurocode 2 - 2004. ⚠ C16 offers only FOUR
-# design codes in total, the fewest in the fleet, and the new South
-# African code is not among them - C16 is one of four engines without it
-# (with C11, C12 and C13). Section 0 shows that rather than asserting it.
+# SABS 0100 - 2000 against SANS 51992-1-1:2025: the old South African code
+# against the new one. C16 offers FIVE design codes, the fewest of any
+# engine with a design_code input, and the new South African code is one
+# of them. Section 0 calls all five rather than asserting it, and checks
+# SANS against its parent, Eurocode 2 - 2004: on this cap the two answer
+# identically, number for number.
 #
 # C16 models the cap as a TRUSS - a strut-and-tie model - so it publishes
 # a safety factor for each element rather than an area of steel, and 1.0
@@ -30,18 +32,19 @@
 #   checks that, with the capacities as the control.
 #
 #   AND THE THREE CAPACITIES FAVOUR OPPOSITE CODES. Measured:
-#     the STRUT favours Eurocode 2  - 1032 against 880 kN, +17 %
+#     the STRUT favours SANS        - 1032 against 880 kN, +17 %
 #     the COLUMN NODE favours SABS  - 5000 against 4400 kN, +14 %
 #     the PILE NODE favours SABS    - 4524 against 3732 kN, +21 %
-#     and the MINIMUM TIE STEEL is 33 % heavier under Eurocode 2.
+#     and the MINIMUM TIE STEEL is 33 % heavier under SANS.
 #   So "which code is more onerous" has no answer for a pile cap. It
 #   depends entirely on which element of the truss runs out first.
 #
-#   ON THIS CAP THE STRUT RUNS OUT FIRST UNDER BOTH CODES, so Eurocode 2
-#   wins and allows about 17 % more load - section 4 bisects it. That is a
+#   ON THIS CAP THE STRUT RUNS OUT FIRST UNDER BOTH CODES, so SANS wins
+#   and allows about 17 % more load - section 5 bisects it: SABS passes
+#   to 2251 kN, SANS to 2641 kN, and both fail above that. That is a
 #   NEGATIVE result worth stating plainly: the sign flips in panel C never
-#   reach the answer here. Make the cap thicker or the piles wider and a
-#   node could govern instead, and then the verdict would reverse.
+#   reach the answer here. On a cap where a node governed instead, the
+#   node capacities favour SABS, so the verdict would reverse.
 #
 #   AND NOTHING EVER REFUSES. Push the load past every capacity and the
 #   engine returns safety factors below 1.0 with no error - which is the
@@ -93,9 +96,9 @@ def deliver(figure, filename):
 
 # -- THE TWO CODES ------------------------------------------------------
 OLD_CODE = "SABS 0100 - 2000"
-NEW_CODE = "Eurocode 2 - 2004"
+NEW_CODE = "SANS 51992-1-1:2025"
+PARENT_CODE = "Eurocode 2 - 2004"       # the code SANS 51992-1-1 adopts
 PINNED_CODE = "CSA-A23.3:2019"          # what the pinned reference case used
-SA_NEW_CODE = "SANS 51992-1-1:2025"     # not in this engine
 
 OLD_COLOUR = "#2a78d6"      # categorical slot 1
 NEW_COLOUR = "#eb6834"      # categorical slot 2
@@ -108,8 +111,10 @@ CAP = dict(column_dim_x=0.5, column_dim_y=0.5, no_of_piles=4, pile_dia=0.6,
            cap_overhang=0.3, bottom_rebar_depth=0.1, fc=30.0, fy=400.0)
 
 ANCHOR_LOAD = 4000.0
-PINNED = {"overhang_min_required": 0.226,
-          "strut_cr": 2064.6284818393965,
+# overhang and strut_cr are the 5.4.01 engine's (PR 1658, CSA phi_c/theta_s);
+# pre-5.4.01 they were 0.226 and 2064.6284818393965.
+PINNED = {"overhang_min_required": 0.037668313824835535,
+          "strut_cr": 1337.3023603920399,
           "column_pr": 4143.75,
           "pile_pr": 3583.7718,
           "tie_minimum": 2400}
@@ -184,13 +189,14 @@ def design(code, load):
 
 
 # ======================================================================
-# 0. THE FOUR CODES THIS ENGINE HAS
+# 0. THE CODES THIS ENGINE HAS
 # ======================================================================
-# CLAIM: C16 offers four codes and SANS 51992-1-1:2025 is not one.
-# CONTROL: the codes this script DOES use must answer AND disagree, or the
-# reading cannot tell a refusal from an answer.
-print("\n0. THE CODES THIS ENGINE HAS  (only four, the fewest in the fleet)")
-for code in (SA_NEW_CODE, OLD_CODE, NEW_CODE, PINNED_CODE, "ACI 318 - 2019"):
+# CLAIM: C16 offers five codes, and SANS 51992-1-1:2025 is one of them.
+# The list is the engine's own (DESIGN_CODE_VALUES), and every entry is
+# CALLED, so an entry that is listed but refused would show as REFUSED.
+CODES = prokon.v5.pile_cap.DESIGN_CODE_VALUES
+print(f"\n0. THE CODES THIS ENGINE HAS  ({len(CODES)} of them)")
+for code in CODES:
     row = design(code, ANCHOR_LOAD)
     if not row["capacity"]:
         print(f"   {code:<22} REFUSED")
@@ -199,10 +205,9 @@ for code in (SA_NEW_CODE, OLD_CODE, NEW_CODE, PINNED_CODE, "ACI 318 - 2019"):
         print(f"   {code:<22} answered  strut cr "
               f"{row['capacity']['strut']:>9.2f}   column pr "
               f"{row['capacity']['column node']:>8.1f}")
-print("   -> the controls answer and they DISAGREE, so the refusal above is")
-print("      about the code name and nothing else.")
-print("   -> C16 is one of four engines without the new South African code;")
-print("      C11, C12 and C13 are the others. The remaining eight have it.")
+print(f"   -> {NEW_CODE} is {'IN' if NEW_CODE in CODES else 'NOT in'} the "
+      f"list, so the new South African")
+print("      code can be set against the old one on this engine.")
 
 # ======================================================================
 # 1. THE ANCHOR
@@ -234,7 +239,7 @@ assert CAP["no_of_piles"] == 4 and CAP["fc"] == 30.0
 print("   the cap dictionary is unchanged after the sweep")
 
 print(f"\n   {'P (kN)':>7} | {'SABS strut':>11} {'col':>7} {'pile':>7} | "
-      f"{'EC2 strut':>11} {'col':>7} {'pile':>7}")
+      f"{'SANS strut':>11} {'col':>7} {'pile':>7}")
 for index, load in enumerate(LOADS):
     if load % 1000 != 0:
         continue
@@ -246,6 +251,32 @@ for index, load in enumerate(LOADS):
                      f"{row['factor']['pile node']:>7.3f}")
     print(f"   {load:>7.0f} |" + " |".join(cells))
 print("   (safety factors: 1.0 is the limit, below it the element fails)")
+
+# SANS 51992-1-1 adopts Eurocode 2. Does C16 treat it as Eurocode 2? Every
+# published reading - forces, capacities, factors, tie steel, overhang -
+# is compared at every load. CONTROL: the same comparison against SABS
+# must find differences, or it cannot see one.
+READINGS = ("force", "capacity", "factor")
+
+
+def same_answer(first, second):
+    return (all(first[kind] == second[kind] for kind in READINGS)
+            and first["tie_required"] == second["tie_required"]
+            and first["tie_minimum"] == second["tie_minimum"]
+            and first["overhang"] == second["overhang"])
+
+
+parent = [design(PARENT_CODE, load) for load in LOADS]
+as_parent = sum(same_answer(a, b) for a, b in zip(sweep[NEW_CODE], parent))
+as_old = sum(same_answer(a, b) for a, b in zip(sweep[NEW_CODE],
+                                                sweep[OLD_CODE]))
+print(f"\n   {NEW_CODE} against its parent {PARENT_CODE}:")
+print(f"     identical at {as_parent} of {len(LOADS)} loads")
+print(f"   the control, {NEW_CODE} against {OLD_CODE}:")
+print(f"     identical at {as_old} of {len(LOADS)} loads")
+if as_parent == len(LOADS) and as_old == 0:
+    print("   -> on this engine SANS answers exactly as Eurocode 2 - 2004 does,")
+    print("      so moving from SABS to SANS is moving to Eurocode 2.")
 
 
 def factors(code, check):
@@ -288,7 +319,7 @@ if forces_same and caps_differ:
 # 4. THE THREE CAPACITIES FAVOUR OPPOSITE CODES
 # ======================================================================
 print("\n4. AND THE THREE CAPACITIES DO NOT AGREE ON WHICH CODE IS KINDER")
-print(f"   {'element':<14} {'SABS':>11} {'Eurocode 2':>12} {'new/old':>9}  "
+print(f"   {'element':<14} {'SABS':>11} {'SANS':>12} {'new/old':>9}  "
       f"favours")
 shares = {}
 for check in CHECKS:
@@ -296,13 +327,13 @@ for check in CHECKS:
     new = sweep[NEW_CODE][0]["capacity"][check]
     shares[check] = new / old
     print(f"   {check:<14} {old:>11.2f} {new:>12.2f} {shares[check]:>8.4f}x  "
-          f"{'Eurocode 2' if shares[check] > 1 else 'SABS'}")
+          f"{'SANS' if shares[check] > 1 else 'SABS'}")
 old_tie = sweep[OLD_CODE][0]["tie_minimum"]
 new_tie = sweep[NEW_CODE][0]["tie_minimum"]
 shares["tie minimum"] = new_tie / old_tie
 print(f"   {'tie minimum':<14} {old_tie:>11.2f} {new_tie:>12.2f} "
       f"{shares['tie minimum']:>8.4f}x  "
-      f"{'SABS' if shares['tie minimum'] > 1 else 'Eurocode 2'}"
+      f"{'SABS' if shares['tie minimum'] > 1 else 'SANS'}"
       f"   (less steel is kinder)")
 directions = {check: share > 1 for check, share in shares.items()
               if check in CHECKS}
@@ -369,9 +400,9 @@ if len(capacity_limit) == 2:
     if capacity_limit[OLD_CODE][1] == capacity_limit[NEW_CODE][1]:
         print(f"   -> and the SAME element governs both, the "
               f"{capacity_limit[OLD_CODE][1]}. So on THIS cap the sign")
-        print("      flips in section 4 never reach the answer. A thicker cap")
-        print("      or wider piles could put a node in charge instead, and")
-        print("      then the verdict would reverse.")
+        print("      flips in section 4 never reach the answer. On a cap where")
+        print("      a node governed instead, the node capacities favour SABS,")
+        print("      so the verdict would reverse.")
 
 # ======================================================================
 # 6. NOTHING EVER REFUSES
@@ -421,7 +452,7 @@ dress(chart, "A.  Every element on one axis — its published safety factor",
       "column load  P   (kN)", "safety factor   (1.0 = at the limit)")
 STYLES = {"strut": "-", "column node": "--", "pile node": ":"}
 for code, colour in ((OLD_CODE, OLD_COLOUR), (NEW_CODE, NEW_COLOUR)):
-    short = "SABS" if code == OLD_CODE else "Eurocode 2"
+    short = "SABS" if code == OLD_CODE else "SANS"
     for check in CHECKS:
         chart.plot(LOADS, factors(code, check), color=colour,
                    linewidth=2.0 if check == "strut" else 1.5,
@@ -443,7 +474,7 @@ for code, colour, height in ((OLD_CODE, OLD_COLOUR, 0.32),
                    color=colour, markeredgecolor=SURFACE,
                    markeredgewidth=2.0, zorder=6)
         chart.text(0.98, height,
-                   f"{'SABS' if code == OLD_CODE else 'Eurocode 2'}: "
+                   f"{'SABS' if code == OLD_CODE else 'SANS'}: "
                    f"{where:.0f} kN — the {governing} runs out",
                    transform=chart.transAxes, ha="right", va="center",
                    fontsize=8.5, color=colour, fontweight="bold")
@@ -457,7 +488,7 @@ chart.legend(loc="upper right", fontsize=8.5, frameon=False, labelcolor=INK,
 # safety factor is a good thing, so above 1.0 the NEW code is more
 # permissive. The axis label says so.
 ratio_axes = figure.add_subplot(panels[0, 1])
-dress(ratio_axes, "B.  The two codes, divided   (Eurocode 2 ÷ SABS)",
+dress(ratio_axes, "B.  The two codes, divided   (SANS ÷ SABS)",
       "column load  P   (kN)",
       "safety factor,  new ÷ old\n(above 1.0 the NEW code is more "
       "permissive)")
@@ -516,7 +547,7 @@ bars.grid(True, axis="y", linewidth=0.6, color=GRID)
 bars.grid(False, axis="x")
 bars.legend(loc="upper left", fontsize=8.5, frameon=False, labelcolor=INK)
 bars.text(0.985, 0.955,
-          "orange ratios favour Eurocode 2, blue ones favour SABS —" + chr(10)
+          "orange ratios favour SANS, blue ones favour SABS —" + chr(10)
           + "and both appear, which is the finding",
           transform=bars.transAxes, ha="right", va="top", fontsize=8.5,
           color=MUTED)
@@ -549,7 +580,7 @@ for code, base in ((OLD_CODE, 0.64), (NEW_CODE, 0.24)):
 verdict.text(0.985, 0.975,
              "the SAME element governs both, so the sign flips in panel C "
              "never" + chr(10) +
-             "reach the answer on this cap — a thicker one could reverse it",
+             "reach the answer on this cap — if a node governed, SABS would win",
              transform=verdict.transAxes, ha="right", va="top",
              fontsize=8.5, color=MUTED)
 verdict.set_xlim(LOADS[0], LOADS[-1])

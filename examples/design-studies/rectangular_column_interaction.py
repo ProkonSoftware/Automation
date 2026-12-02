@@ -1,7 +1,7 @@
 # ---
 # Example:  Biaxial interaction and slenderness, mapped
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes - 2026-09-02 - the SABS anchor reproduces the pinned 4521.0 mm2 / 2.825 %; every cell measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the SABS anchor reproduces the pinned 4520.8 mm2 / 2.825 % on the 5.4.01 engines; every cell measured on prokon-automation.exe
 # ---
 # A column's capacity is a SURFACE, not a number: axial load against moment
 # about X against moment about Y. Design charts in textbooks show one slice
@@ -10,7 +10,9 @@
 #   1. the N-M interaction curve - steel against axial load at fixed moment
 #   2. the BIAXIAL envelope - rotating a fixed total moment from X to Y
 #   3. SLENDERNESS - the same column at eight effective lengths
-#   4. the 15.4 % ceiling, and what the engine does when you pass it
+#   4. the 100 % ceiling (steel filling the whole section), what the
+#      engine does when you reach it, and a PASS / FAIL check against a
+#      6 % steel limit - passing and failing rows side by side
 #
 # ⚠ C11 SWEEPS SIX BAR DIAMETERS and returns EVERY feasible arrangement.
 # So "the steel" is a choice, not an output - these tables take the
@@ -48,8 +50,8 @@ def lightest(effective, cases):
 
 # ── The anchor ──────────────────────────────────────────────────────────
 # The pinned reference column: two load cases, 4 m effective each way.
-PINNED_AST = 4521.012783203123
-PINNED_PERC = 2.8249267578124986
+PINNED_AST = 4520.812537841797      # 5.4.01 engine; 4521.012783203123 before its refined steel search
+PINNED_PERC = 2.8248016357421872    # 5.4.01 engine; 2.8249267578124986 before
 anchor_option, anchor = lightest(
     4000.0,
     [{"n": 1500, "m2x": 250, "m1x": 150, "m2y": 150, "m1y": 90},
@@ -160,6 +162,7 @@ print(f"   {'lex=ley':>8} {'le/h':>6} {'steel':>9} {'%':>7} {'vs 2000':>8}  "
       f"note")
 
 short = None
+slender = None
 for effective in (2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 8000.0,
                   10000.0, 12000.0):
     option, result = lightest(effective, [{"n": 2000, "m2x": 100,
@@ -173,19 +176,30 @@ for effective in (2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 8000.0,
         continue
     if short is None:
         short = option["ast"]
+    slender = (effective, option)
     print(f"   {effective:>8.0f} {effective / SIZE:>6.1f} "
           f"{option['ast']:>9.0f} {option['perc']:>7.3f} "
           f"{option['ast'] / short:>7.2f}x  {option['bar_description']}")
 
 print("   -> slenderness is a cliff, not a slope. Below the code's limit it")
-print("      costs nothing; past it the additional moment climbs fast and")
-print("      then the column simply stops being designable.")
+print("      costs nothing; past it the additional moment climbs fast.")
+if slender is not None and short:
+    print(f"      At le/h = {slender[0] / SIZE:.0f} the engine still designs it, "
+          f"but with {slender[1]['ast'] / short:.2f}x")
+    print(f"      the short-column steel ({slender[1]['perc']:.2f} %) - judge "
+          f"that against")
+    print("      your own steel limit, because the engine does not.")
 
 # ── 4. The ceiling ─────────────────────────────────────────────────────
-# C11 has a maximum steel percentage it will report. Past it the answer
-# does not grow - so a search that watches only 'perc' can loop forever.
+# C11 has a maximum steel percentage it will report - 100 %, the whole
+# section. Past it the answer does not grow - so a search that watches only
+# 'perc' can loop forever. And long before it, the answer passes a limit
+# the engine does not apply: the code's maximum steel. That check is
+# yours, so this table makes it, and labels every row PASS or FAIL.
+MAX_STEEL = 6.0   # % - a common code maximum for a vertically cast column; set your own
 print(f"\n4. THE CEILING   pushing the axial load until the steel stops moving")
-print(f"   {'N (kN)':>10} {'steel':>10} {'%':>8}  {'arrangement':<12} feasible")
+print(f"   {'N (kN)':>10} {'steel':>10} {'%':>8}  {'arrangement':<12} "
+      f"{'feasible':<9} your {MAX_STEEL:.0f} % limit")
 
 for axial in (4000, 4500, 5000, 10_000, 100_000, 1_000_000):
     result = prokon.v5.rectangular_column.analyse(
@@ -199,11 +213,17 @@ for axial in (4000, 4500, 5000, 10_000, 100_000, 1_000_000):
               f"{reason.encode('ascii', 'replace').decode()[:48]}")
         continue
     option = result["options"][0]
+    verdict = ("PASS - within it" if option["perc"] <= MAX_STEEL
+               else "FAIL - over it, though the engine designed it")
     print(f"   {axial:>10} {option['ast']:>10.0f} {option['perc']:>8.3f}  "
           f"{option['bar_description']:<12} "
-          f"{result['has_feasible_design']}")
+          f"{str(result['has_feasible_design']):<9} {verdict}")
 
-print("   -> the percentage stops at a ceiling and has_feasible_design stays")
-print("      TRUE. A million kN on a 400 mm column is reported as a design.")
+print("   -> the percentage climbs straight past any code maximum and stops")
+print("      only at 100 % - the whole section is steel - and")
+print("      has_feasible_design stays TRUE. A million kN on a 400 mm column")
+print("      is reported as a design.")
 print("      Any search over section size must test the PERCENTAGE against")
-print("      a limit YOU choose - the engine's own ceiling is not one.")
+print("      a limit YOU choose - the engine's own ceiling is not one. The")
+print(f"      last column above does exactly that: the rows over {MAX_STEEL:.0f} % FAIL")
+print("      your check while the engine still calls them feasible.")

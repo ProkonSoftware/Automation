@@ -1,7 +1,7 @@
 # ---
 # Example:  Units and signs - the mistakes that produce plausible answers
 # Feature:  pile_cap + pad_footing + retaining_wall (C16 + C15 + C14)
-# Verified: yes - 2026-09-02 - every unit and sign behaviour measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every unit and sign behaviour measured on prokon-automation.exe, on the 5.4.01 engines
 # ---
 # A wrong unit does not raise. It returns a number, and the number looks
 # like an answer. That makes units the most dangerous class of error in a
@@ -64,7 +64,7 @@ try:
           f"geometry_is_valid {wrong['geometry_is_valid']}")
     print(f"   -> ACCEPTED. A cap that size is a valid strut-and-tie model,")
     print(f"      so nothing refuses it - but the plan dimension and a")
-    print(f"      2-billion-kN strut are hard to miss.")
+    print(f"      1.3-billion-kN strut are hard to miss.")
 except prokon.v5.ProkonError as refusal:
     print(f"   every input in mm by mistake: {refusal.category}/"
           f"{refusal.code}")

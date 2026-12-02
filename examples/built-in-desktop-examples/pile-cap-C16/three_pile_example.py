@@ -1,7 +1,7 @@
 # ---
 # Example:  Built-in desktop example - Three Pile Example
 # Feature:  pile_cap - Pile Cap (C16)
-# Verified: yes - 2026-10-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026); strut resistances (Nu) differ as recorded in F-C16-1 (the engine uses alpha_cc 1.0 where the desktop uses the UK Eurocode 0.85) and are labelled as such; exact on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026), with the anchorage length restated as the 5.4.01 engine gives it; strut resistances (Nu) differ as recorded in F-C16-1 (the engine uses alpha_cc 1.0 where the desktop uses the UK Eurocode 0.85) and are labelled as such; 25 of 28 match and 3 are known differences on the 5.4.01 engines
 # ---
 # The desktop program's own Examples-menu case "Three Pile Example", run from
 # Python. The engine reads the desktop's save file, analyses it, and every
@@ -18,6 +18,9 @@
 # minimum tie reinforcement is not in that table: it is the Asmin equation of
 # the same export, as transcribed in the C16 repo's desktop-parity.json. A
 # value matches when it agrees to the number of decimals the calcsheet prints.
+#
+# The 5.4.01 engine moved the anchorage length; that stored value is the
+# 5.4.01 engine's, commented with what the pre-5.4.01 desktop printed.
 #
 # The Design Summary picks the governing load case per family (pile forces,
 # ties, struts, column node, pile nodes); the engine reports the same choice
@@ -52,7 +55,8 @@ desktop_ties = [  # element, N (kN), As (mm2) - Ties
     ('A-C', -442.5, 1271),
     ('C-B', -716.2, 2058),
 ]
-desktop_anchorage = 0.225  # required overhang length (m) - Reinforcement anchorage
+desktop_anchorage = 0.312  # required overhang length (m) - Reinforcement anchorage
+# 0.312: 5.4.01 engine (5.4.01 C16 release, PR 1658); the pre-5.4.01 desktop gave 0.225
 desktop_struts = [  # element, N (kN), Nu (kN) - Struts
     ('X-A', 808.1, 637.3),
     ('X-B', 1647.9, 1072.0),

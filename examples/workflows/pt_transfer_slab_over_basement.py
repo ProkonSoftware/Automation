@@ -3,7 +3,7 @@
 # Feature:  prestressed_concrete + general_column + pile_cap + retaining_wall
 #           (C02 Captain + C13 General Column + C16 Pile Cap
 #            + C14 Retaining Wall)
-# Verified: yes - 2026-09-02 - every number measured on prokon-automation.exe; the column load is C02's own reaction
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe, on the 5.4.01 engines; the column load is C02's own reaction
 # ---
 # A mixed-use block: apartments on a tight grid above, retail with a clear
 # span below, and a basement under all of it. The transfer is a POST-
@@ -191,8 +191,8 @@ def blade_section(length):
     return rows, len(positions)
 
 
-# 9 700 kN needs area before it needs steel: at 0.4 fcu that is roughly
-# 540 000 mm2, so a 250 mm blade was never going to do it. Sweep the length.
+# 11 900 kN needs area before it needs steel: at 0.4 fcu that is roughly
+# 660 000 mm2, so a 250 mm blade was never going to do it. Sweep the length.
 print(f"\n2. BLADE COLUMN  (C13)   {BLADE_B:.0f} mm thick, "
       f"N = {worst_reaction:.0f} kN from C02's own shear envelope")
 print(f"   rough area needed at 0.4 fcu: "
@@ -248,7 +248,7 @@ else:
 # ⚠ THE MODELLING INCONSISTENCY THIS SCRIPT WOULD OTHERWISE SHIP. Section 1
 # ran C02 with a 600 x 250 column at each support, because that is what the
 # architect's first sketch had. Section 2 then decided the column is
-# 1200 x 400. A stiffer column attracts more hogging moment and changes the
+# 1500 x 400. A stiffer column attracts more hogging moment and changes the
 # reactions - so the load section 2 designed for came from a frame with the
 # WRONG column in it.
 #
@@ -302,8 +302,8 @@ print(f"    worst reaction {worst_reaction:.1f} -> {second_worst:.1f} kN "
 print(f"    hogging moment {min(pt['uls']['mnu']):.1f} -> "
       f"{min(second_pass['uls']['mnu']):.1f} kNm")
 # ⚠ CHECK THE BIGGEST CHANGE, NOT THE BIGGEST LOAD. The worst reaction here
-# moved only -3.5 %, so a test on that alone reports "one pass is enough".
-# The END reactions moved +9.3 %, because stiffening the columns pulls
+# moved -5.5 %, so a test on that alone barely clears the 5 % bar.
+# The END reactions moved +13.0 %, because stiffening the columns pulls
 # hogging moment towards the supports and redistributes the shear. It is
 # the END columns that were under-designed by the first pass, and they are
 # the ones a "worst load governs" check never looks at.
@@ -335,11 +335,15 @@ for piles in (4, 5):
         try:
             cap = prokon.v5.pile_cap.analyse(
                 design_code="CSA-A23.3:2019",
-                # The blade is analysed as its bounding rectangle. At this
-                # length the column node stops being the governing check,
-                # which is the whole reason section 2 had to be settled
-                # first: a 250 mm blade pinned the column-node factor at
-                # 0.385 no matter how big the cap grew.
+                # The blade is analysed as its bounding rectangle, which is
+                # the whole reason section 2 had to be settled first. Measured
+                # under this load, the sketch's 600 x 250 column leaves the
+                # column node at SF 0.314 and the struts at 0.22-0.26 however
+                # deep the cap grows. At 1500 x 400 the column node sits at
+                # 1.257 for every thickness, and the STRUTS govern: CSA's
+                # strut capacity (phi_c, theta_s) puts them at 0.892 on a
+                # 1.2 m cap, rising to 1.028 at 2.1 m - which is why this
+                # sweep grows the thickness.
                 column_dim_x=blade_length / 1000.0,
                 column_dim_y=BLADE_B / 1000.0,
                 no_of_piles=piles,

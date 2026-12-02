@@ -1,18 +1,18 @@
 # ---
 # Example:  Rectangular column — goal-seek the smallest column that works
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes — 2026-09-02 — the 400 mm row's Ast matches the value pinned against the desktop in the C11 test suite; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — every figure quoted in the comments is what the sweep prints on the 5.4.01 engines; the 400 mm row reproduces the reference column's 4520.8 mm2 / 2.825 %
 # ---
 # The desktop program designs ONE section at a time. A script can search:
-# here we shrink a square column until the engine runs out of section,
-# then pick the smallest size whose reinforcement is still buildable.
+# here we sweep a square column from 300 mm to 600 mm, then pick the
+# smallest size whose reinforcement is still buildable.
 #
 # The interesting part is WHY the obvious answer is wrong. C11's
 # has_feasible_design reports "the engine produced an arrangement", not
 # "this column is adequate" — and pushed hard enough the engine simply
-# fills the section with steel (it saturates at 15.4 %) and still says
-# True. A search that trusts that flag picks a 300 mm column needing
-# 15.4 % steel. So the acceptance test here is the STEEL PERCENTAGE,
+# fills the section with steel (the 5.4.01 engine goes all the way to
+# 100 %) and still says True. A search that trusts that flag picks a
+# 300 mm column needing 8.892 % steel. So the acceptance test here is the STEEL PERCENTAGE,
 # which is what an engineer reads off the desktop's own output.
 
 import prokon.v5
@@ -32,8 +32,11 @@ LOAD_CASES = [
 MAX_STEEL_PERCENT = 4.0
 
 # The engine's own ceiling. When it reaches this the section is too small
-# and the "design" it returns is not one.
-ENGINE_STEEL_CEILING = 15.4
+# and the "design" it returns is not one. The 5.4.01 engine saturates at
+# 100 % (a 400 x 400 column under 100000 kN reports perc = 100 and
+# has_feasible_design True); before 5.4.01 it stopped at 15.4 %. No size
+# in this sweep reaches it - the 4 % policy rejects the small ones first.
+ENGINE_STEEL_CEILING = 100.0
 
 
 print(f"{'size':>6} {'Ast [mm2]':>10} {'steel %':>8}  {'bars':>8}  verdict")
@@ -79,13 +82,13 @@ for size in range(300, 625, 25):
     print(f"{size:>6} {best['ast']:>10.1f} {perc:>8.3f}  "
           f"{best['bar_description']:>8}  {verdict}")
 
-# Measured with this load set: 300 and 325 both saturate at 15.400 %
-# (the engine ran out of section, though it reports feasible); 350 needs
-# 5.092 %; 375 is the first size inside a 4 % policy at 3.816 %; the
-# 400 mm row's 4521.0 mm2 / 2.825 % is the value pinned against the
-# desktop program in the C11 parity suite — the anchor that ties this
-# whole sweep to the desktop. From 550 mm up the answer flattens onto
-# the code's MINIMUM steel, 0.401 %.
+# Measured with this load set on the 5.4.01 engine: 300 needs 8.892 %
+# and 325 needs 6.743 % (both reported feasible, neither buildable); 350
+# needs 5.093 %; 375 is the first size inside a 4 % policy at 3.817 %;
+# the 400 mm row's 4520.8 mm2 / 2.825 % is the reference column pinned
+# elsewhere in these examples (it was 4521.0 mm2, the desktop's figure,
+# before 5.4.01 refined the steel search). From 550 mm up the answer
+# flattens onto the code's MINIMUM steel, 0.400 %.
 
 size, perc = first_feasible
 print(f"\nTrusting has_feasible_design alone would pick: {size} mm "
@@ -97,4 +100,4 @@ print(f"Smallest section within {MAX_STEEL_PERCENT:.0f} % steel:        "
       f"{size} x {size} mm  (Ast = {best['ast']:.0f} mm2, {perc:.3f} %)")
 print("Bar arrangements offered there (same Ast, your choice of detailing): "
       + ", ".join(option["bar_description"] for option in result["options"]))
-# 375 x 375: Ast = 5368 mm2 at 3.816 % -> 48Y12, 28Y16, 20Y20, 12Y25
+# 375 x 375: Ast = 5369 mm2 at 3.817 % -> 48Y12, 28Y16, 20Y20, 12Y25

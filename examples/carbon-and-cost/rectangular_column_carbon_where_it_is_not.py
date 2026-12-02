@@ -1,7 +1,7 @@
 # ---
 # Example:  Where a column's carbon is NOT - and one sweep that is wasted
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes - 2026-09-09 - carbon arithmetic reproduces the published IStructE worked example (in-script assert); every engine figure measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - carbon arithmetic reproduces the published IStructE worked example (in-script assert); every engine figure measured on prokon-automation.exe with the 5.4.01 engines
 # ---
 # C11 hands back several bar arrangements for one column - 40Y12, 24Y16,
 # 16Y20, 12Y25 - and it is tempting to sweep them for the lowest-carbon

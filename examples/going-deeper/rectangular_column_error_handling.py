@@ -1,7 +1,7 @@
 # ---
 # Example:  Error handling — what a failed call looks like, and how to branch on it
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes — 2026-09-09 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe
+# Verified: yes — 2026-12-02 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines
 # ---
 # Every failure raises one exception type, prokon.v5.ProkonError, carrying:
 #   .category  what KIND of problem  ("invalid_input", "environment", ...)
@@ -147,17 +147,21 @@ for label, overrides in (
           f"{printable(r['sweep_errors'][0])}")
 
 # --- 6. And the mirror image: A HOPELESS COLUMN IS A SUCCESS. The engine
-#        designs whatever it is asked. Push the load up and it fills the
-#        section with steel, reports has_feasible_design True, and leaves
-#        the judgement to you. 15.4 % is where it saturates:
+#        designs whatever it is asked. Push the load up and it piles in
+#        steel, reports has_feasible_design True and all_pass True, and
+#        leaves the judgement to you. It applies no maximum percentage of
+#        its own - it stops only when steel fills the whole section, 100 %:
 r = prokon.v5.rectangular_column.analyse(
     **{**GOOD, "load_cases": [{"n": 4000, "m2x": 250, "m1x": 150,
                                "m2y": 150, "m1y": 90}]})["result"]
 best = r["options"][0]
 print(f"\n6) N = 4000 kN on the same 400 x 400: "
       f"has_feasible_design = {r['has_feasible_design']}, "
+      f"all_pass = {best['all_pass']}, "
       f"{best['perc']:.1f} % steel as {best['bar_description']} "
-      f"({best['ast']:.0f} mm2) - not a column, a saturated section")
+      f"({best['ast']:.0f} mm2)")
+print("   - a 'pass' from the engine, and still over the 4 % limit that")
+print("     section 9 applies. The steel limit is your check, not the engine's.")
 
 # --- 6b. A TENSILE axial force is accepted and designed, and the RESULT
 #        dict says nothing about it - the flag lives on the envelope's
@@ -172,20 +176,23 @@ r = prokon.v5.rectangular_column.analyse(
 print(f"6b) N = -500 kN (tension): {len(r['options'])} arrangements, "
       f"{r['options'][0]['perc']:.2f} % steel, and no flag in the result")
 
-# --- 7. A failure that is NOT the engine's: the whole request travels as
-#        one command line, and Windows caps that at 32 767 characters
-#        including its terminating NUL. On this section, 560 five-member
-#        cases still launch and 561 do not. It arrives in one of TWO
-#        shapes, so guard for both: a current shim measures the line and
-#        refuses it as invalid_input / COMMAND_LINE_TOO_LONG before
-#        spawning anything, while an older one - and any direct CLI
-#        launch - dies inside CreateProcess as environment /
-#        ENGINE_NOT_LAUNCHABLE ([WinError 206]). Either way the answer is
-#        the same: batch a long schedule into calls of a few hundred:
+# --- 7. A failure that is NOT the engine's, on OLDER installs: the whole
+#        request used to travel as one command line, which Windows caps at
+#        32 767 characters, and 561 five-member cases on this section did
+#        not launch - refused as invalid_input / COMMAND_LINE_TOO_LONG by
+#        the shim, or dying in CreateProcess as environment /
+#        ENGINE_NOT_LAUNCHABLE ([WinError 206]). On the 5.4.01 install this
+#        documentation was verified on, the same 561 cases are ACCEPTED and
+#        designed (measured), so this section prints which of the two you
+#        got. Guard for the refusal anyway if your script may meet an older
+#        install - batching a long schedule into calls of a few hundred
+#        works everywhere:
 too_many = [{"n": 1500, "m2x": 250, "m1x": 150, "m2y": 150, "m1y": 90}
             for _ in range(561)]
 try:
-    prokon.v5.rectangular_column.analyse(**{**GOOD, "load_cases": too_many})["result"]
+    r = prokon.v5.rectangular_column.analyse(**{**GOOD, "load_cases": too_many})["result"]
+    print(f"\n7) 561 load cases: accepted - {len(r['options'])} arrangements, "
+          f"Ast = {r['options'][0]['ast']:.0f} mm2")
 except prokon.v5.ProkonError as e:
     print(f"\n7) 561 load cases: {e.category} / {e.code}")
     print(f"   {e.message}")

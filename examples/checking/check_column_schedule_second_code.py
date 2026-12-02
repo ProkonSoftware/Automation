@@ -1,7 +1,7 @@
 # ---
 # Example:  Re-checking a column schedule against a second design code
 # Feature:  rectangular_column + circular_column (C11 + C12)
-# Verified: yes - 2026-09-02 - both reference columns reproduce their pinned values; every schedule row measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - both reference columns reproduce their pinned values on the 5.4.01 engines; every schedule row measured on prokon-automation.exe
 # ---
 # The job: a schedule was designed to one code and the client's reviewer
 # wants it checked against another. It happens on every export project,
@@ -19,7 +19,7 @@
 # misleading, so this script reports the comparison each engine can
 # actually support.
 #
-# ⚠ AND ONE CODE-CHANGE TRAP: ten of C12's twenty-one codes REFUSE a sway
+# ⚠ AND ONE CODE-CHANGE TRAP: ten of C12's twenty-two codes REFUSE a sway
 # amplification below 1. A schedule re-checked to an ACI or CSA or AS code
 # with deltas left at 0 does not come back with different numbers - it
 # comes back with a refusal.
@@ -35,8 +35,8 @@ REVIEW = "ACI 318 - 2014"
 
 # ⚠ THE TWO ENGINES DO NOT OFFER THE SAME CODE LIST, and picking a
 # code only one of them knows is the first way a code re-check goes
-# wrong. Measured 2026-09-02: C11 offers 23 codes and C12 offers 21,
-# with 19 in common. "ACI 318 - 2019" is a C11 code and C12 refuses
+# wrong. Measured 2026-12-02: C11 offers 24 codes and C12 offers 22,
+# with 20 in common. "ACI 318 - 2019" is a C11 code and C12 refuses
 # it outright - so a schedule with round columns cannot be reviewed
 # against it at all. Section 0 below computes the intersection rather
 # than trusting a list, because these lists move between versions.
@@ -100,7 +100,7 @@ round_anchor = prokon.v5.circular_column.analyse(
     fcu=25.0, fy=450.0, lex=2250.0, ley=2250.0, deltas=1.0,
     load_cases=[{"n": 700.0}])["result"]
 
-RECT_PINNED = 4521.012783203123
+RECT_PINNED = 4520.812537841797    # 5.4.01 engine; 4521.012783203123 before its refined steel search
 ROUND_PINNED = 1037.1145165134003
 print(f"\n  engine check:")
 print(f"    C11 ast  {rect_anchor['options'][0]['ast']!r}   "
@@ -145,7 +145,7 @@ def check_circular(code, dimensions, effective, axial, mx, my, provided):
             design_code=code, diameter=dimensions[0], cover=45.0,
             fcu=FCU, fy=FY, lex=effective, ley=effective,
             bracing_x="Braced", bracing_y="Braced",
-            # ⚠ deltas = 1.0, NOT 0. Ten of the twenty-one codes refuse a
+            # ⚠ deltas = 1.0, NOT 0. Ten of the twenty-two codes refuse a
             # value below 1, so a re-check to an ACI, CSA or AS code with
             # 0 here returns a refusal rather than an answer.
             deltas=1.0,

@@ -1,7 +1,7 @@
 # ---
 # Example:  Draw the strut-and-tie model the engine actually used
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes - 2026-09-02 - the CSA reference cap reproduces its pinned strut Cr and node Pr; the diagram is written and re-read
+# Verified: yes - 2026-12-02 - the CSA reference cap reproduces its pinned strut Cr and node Pr on the 5.4.01 engines; the diagram is written and re-read
 # ---
 # Strut and tie is a drawing method. C16 returns the FORCES in a model it
 # built internally, keyed by element index - and reading forces out of a
@@ -47,7 +47,9 @@ print(f"  NOTE: C16 works in METRES throughout.")
 # ── The anchor ──────────────────────────────────────────────────────────
 anchor = prokon.v5.pile_cap.analyse(
     **CAP, load_cases=[{"name": "ULS", "load_factor": 1.0, "p": 4000.0}])["result"]
-PINNED = (2064.6284818393965, 4143.75)
+# Strut Cr is the 5.4.01 engine's (PR 1658, CSA phi_c/theta_s); pre-5.4.01
+# it was 2064.6284818393965.
+PINNED = (1337.3023603920399, 4143.75)
 measured = (anchor["strut_results"][0]["load_cases"][0]["cr"],
             anchor["column_node"]["load_cases"][0]["pr"])
 print(f"\n  anchor: the same cap with no moment")

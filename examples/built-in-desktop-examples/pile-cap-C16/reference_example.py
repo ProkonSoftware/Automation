@@ -1,7 +1,7 @@
 # ---
 # Example:  Built-in desktop example - Reference Example
 # Feature:  pile_cap - Pile Cap (C16)
-# Verified: yes - 2026-10-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026); no differences; exact on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026), with the anchorage length and strut resistances (Cr) restated as the 5.4.01 engine gives them (PR 1658); 36 of 36 match on the 5.4.01 engines
 # ---
 # The desktop program's own Examples-menu case "Reference Example", run from
 # Python. The engine reads the desktop's save file, analyses it, and every
@@ -18,6 +18,12 @@
 # minimum tie reinforcement is not in that table: it is the Asmin equation of
 # the same export, as transcribed in the C16 repo's desktop-parity.json. A
 # value matches when it agrees to the number of decimals the calcsheet prints.
+#
+# The 5.4.01 engine (PR 1658: the CSA strut capacity now uses phi_c and
+# theta_s) moved the anchorage length and the four strut resistances. Those
+# stored values are the 5.4.01 engine's, each commented with what the
+# pre-5.4.01 desktop printed; a pre-5.4.01 desktop will therefore show the old
+# numbers for those five rows.
 #
 # The Design Summary picks the governing load case per family (pile forces,
 # ties, struts, column node, pile nodes); the engine reports the same choice
@@ -54,12 +60,14 @@ desktop_ties = [  # element, N (kN), As (mm2) - Ties
     ('A-C', -1174.9, 3456),
     ('B-D', -1174.9, 3456),
 ]
-desktop_anchorage = 0.245  # required overhang length (m) - Reinforcement anchorage
+desktop_anchorage = 0.311  # required overhang length (m) - Reinforcement anchorage
+# 0.311: 5.4.01 engine (PR 1658 release); the pre-5.4.01 desktop gave 0.245
 desktop_struts = [  # element, N (kN), Nu (kN) - Struts
-    ('X-A', 2049.6, 2254.7),
-    ('X-B', 2049.6, 2254.7),
-    ('X-C', 2049.6, 2254.7),
-    ('X-D', 2049.6, 2254.7),
+    # Nu 1413.3: 5.4.01 engine (PR 1658, CSA phi_c/theta_s); the pre-5.4.01 desktop gave 2254.7
+    ('X-A', 2049.6, 1413.3),
+    ('X-B', 2049.6, 1413.3),
+    ('X-C', 2049.6, 1413.3),
+    ('X-D', 2049.6, 1413.3),
 ]
 desktop_column = (4800.0, 4143.8)  # N (kN), Nu (kN) - Nodal zones, Column
 desktop_pile_nodes = [  # pile, N (kN), Nu (kN) - Nodal zones

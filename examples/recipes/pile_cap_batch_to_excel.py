@@ -1,7 +1,7 @@
 # ---
 # Example:  Pile cap — a schedule of caps to Excel
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes — 2026-09-02 — PC1 matches the values pinned in the C16 test suite; the rest measured; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — PC1 matches the values pinned in the C16 test suite on the 5.4.01 engines (its struts fail, SF 0.855); the rest measured there: PC2 OK, PC1, PC3, PC4 and PC5 inadequate
 # ---
 # Design a whole pile-cap schedule in one run and hand the results over as
 # a spreadsheet. An afternoon of desktop sessions becomes seconds of

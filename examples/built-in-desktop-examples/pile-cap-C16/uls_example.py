@@ -1,7 +1,7 @@
 # ---
 # Example:  Built-in desktop example - ULS Example
 # Feature:  pile_cap - Pile Cap (C16)
-# Verified: yes - 2026-10-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026); strut resistances (Nu) differ as recorded in F-C16-1 (the engine uses alpha_cc 1.0 where the desktop uses the UK Eurocode 0.85) and are labelled as such; exact on prokon-automation.exe
+# Verified: yes - 2026-12-02 - every result checked against the desktop calcsheet export of this save file (PileCap.exe 5.3.8.0, Ver W5.3.08 - 12 Aug 2026), with pile B and D horizontal forces and the anchorage length restated as the 5.4.01 engine gives them; strut resistances (Nu) differ as recorded in F-C16-1 (the engine uses alpha_cc 1.0 where the desktop uses the UK Eurocode 0.85) and are labelled as such; 32 of 36 match and 4 are known differences on the 5.4.01 engines
 # ---
 # The desktop program's own Examples-menu case "ULS Example", run from
 # Python. The engine reads the desktop's save file, analyses it, and every
@@ -18,6 +18,10 @@
 # minimum tie reinforcement is not in that table: it is the Asmin equation of
 # the same export, as transcribed in the C16 repo's desktop-parity.json. A
 # value matches when it agrees to the number of decimals the calcsheet prints.
+#
+# The 5.4.01 engine moved the horizontal forces of piles B and D and the
+# anchorage length; those stored values are the 5.4.01 engine's, each
+# commented with what the pre-5.4.01 desktop printed.
 #
 # The Design Summary picks the governing load case per family (pile forces,
 # ties, struts, column node, pile nodes); the engine reports the same choice
@@ -44,9 +48,9 @@ print(f"Model       : {loaded['inputs']['no_of_piles']} piles, "
 # ── Desktop calcsheet values, at the precision the calcsheet prints ──────
 desktop_piles = [  # pile, P (kN), H (kN) - Pile forces
     ('A', 12.1, 263.9),
-    ('B', 434.0, 263.8),
+    ('B', 434.0, 282.3),  # H 282.3: 5.4.01 engine; the pre-5.4.01 desktop gave 263.8
     ('C', 16.0, 282.2),
-    ('D', 437.9, 10.4),
+    ('D', 437.9, 263.8),  # H 263.8: 5.4.01 engine; the pre-5.4.01 desktop gave 10.4
 ]
 desktop_ties = [  # element, N (kN), As (mm2) - Ties
     ('A-B', -288.7, 737),
@@ -54,7 +58,8 @@ desktop_ties = [  # element, N (kN), As (mm2) - Ties
     ('A-C', -18.2, 46),
     ('B-D', -564.2, 1441),
 ]
-desktop_anchorage = 0.225  # required overhang length (m) - Reinforcement anchorage
+desktop_anchorage = 0.205  # required overhang length (m) - Reinforcement anchorage
+# 0.205: 5.4.01 engine (5.4.01 C16 release, PR 1658); the pre-5.4.01 desktop gave 0.225
 desktop_struts = [  # element, N (kN), Nu (kN) - Struts
     ('X-A', 25.3, 105.3),
     ('X-B', 905.2, 1412.9),

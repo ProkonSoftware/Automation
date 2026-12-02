@@ -1,7 +1,7 @@
 # ---
 # Example:  Independent check of a foundation schedule - pads and pile caps
 # Feature:  pad_footing + pile_cap (C15 Pad Footing + C16 Pile Cap)
-# Verified: yes - 2026-09-02 - both references reproduce their pinned values; every schedule row measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - both references reproduce their pinned values on the 5.4.01 engines; every schedule row measured there (pads 3 of 5 pass, caps 1 of 5 pass)
 # ---
 # Foundations are where a check earns its fee, because two of the checks
 # are silent:
@@ -35,7 +35,9 @@ PADS = (
 # Caps: (mark, piles, pile dia m, spacing m, thickness m, column m,
 #        ULS load kN, moment kNm, tie steel provided mm2)
 CAPS = (
-    ("PC1", 4, 0.60, 1.80, 1.20, 0.50, 4000.0,    0.0, 2600.0),
+    # PC1's column is 0.60 m: on the 5.4.01 engine a 0.50 m column leaves
+    # its struts at SF 0.820, and with it no cap in this schedule passes.
+    ("PC1", 4, 0.60, 1.80, 1.20, 0.60, 4000.0,    0.0, 2600.0),
     ("PC2", 4, 0.60, 1.80, 1.00, 0.50, 4000.0,  500.0, 2600.0),
     ("PC3", 3, 0.60, 1.80, 1.20, 0.50, 3000.0,    0.0, 2000.0),
     ("PC4", 5, 0.75, 2.40, 1.60, 0.80, 8000.0, 1000.0, 6000.0),
@@ -64,7 +66,7 @@ cap_anchor = prokon.v5.pile_cap.analyse(
     load_cases=[{"name": "ULS", "load_factor": 1.0, "p": 4000.0}])["result"]
 
 PAD_PINNED = 133.98908218356328
-CAP_PINNED = 2064.6284818393965
+CAP_PINNED = 1337.3023603920399  # 5.4.01 (PR 1658, CSA phi_c/theta_s); was 2064.6284818393965
 print(f"\n  engine check:")
 print(f"    C15 sls.pm  {pad_anchor['max_bearing_pressure_sls']!r}   "
       f"{'EXACT' if pad_anchor['max_bearing_pressure_sls'] == PAD_PINNED else 'DRIFTED'}")

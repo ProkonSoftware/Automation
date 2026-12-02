@@ -1,7 +1,7 @@
 # ---
 # Example:  The pile cap as a truss - the strut-and-tie plan and the design boundary
 # Feature:  pile_cap (C16 Pile Cap)
-# Verified: yes - 2026-09-04 - the CSA reference cap reproduces its pinned strut/node/overhang triple; every cap, code and refusal measured on prokon-automation.exe
+# Verified: yes - 2026-12-02 - the CSA reference cap reproduces its pinned strut/node/overhang triple on the 5.4.01 engines (its struts fail, SF 0.855); every cap, code and refusal measured on the 5.4.01 engines with a 600 mm column
 # ---
 # A pile cap by strut and tie is a truss: the column load runs down
 # inclined concrete struts to the piles, and horizontal steel ties pull
@@ -22,20 +22,25 @@
 #
 # The other panels are the design decisions:
 #
-#   THE BOUNDARY   tie steel over (cap thickness, pile spacing) - because
-#                  measured, that is the ONLY reading that responds to the
-#                  geometry. Every safety factor on this engine is
-#                  invariant to both levers: the strut force and the strut
-#                  capacity move together and their ratio does not budge.
-#                  The edge of the map is a REFUSAL - C16 declines a cap
-#                  whose depth is under half the pile spacing - so the
-#                  script keeps the refusal message and draws it.
+#   THE BOUNDARY   tie steel over (cap thickness, pile spacing). The strut
+#                  safety factor responds to both levers too on the 5.4.01
+#                  engine (its CSA strut capacity takes the strut angle into
+#                  account), but on this cap it stays above 1.0 everywhere
+#                  the engine answers. The edge of the map is a REFUSAL -
+#                  C16 declines a cap whose depth is under half the pile
+#                  spacing - so the script keeps the refusal message and
+#                  draws it.
 #   THE COUNT      cost against thickness for two, three, four and five
-#                  piles - which count wins, and where it changes.
-#   THE CODES      the same cap through the four codes C16 offers. Three
-#                  of the four do not reach a safety factor of 1.0 on it,
-#                  which is also the control that proves the factors above
-#                  are not simply frozen numbers.
+#                  piles - which count wins, and where it changes. Here
+#                  some caps pass and some fail.
+#   THE CODES      the same cap through the five codes C16 offers. CSA and
+#                  ACI reach a safety factor of 1.0 on it; Eurocode 2,
+#                  SABS 0100 and SANS 51992 do not.
+#
+# The anchor is the CSA reference cap under a 500 mm column, whose struts
+# FAIL on the 5.4.01 engine (SF 0.855). Under that column no cap on the map
+# reaches 1.0, so the rest of the script uses a 600 mm column, where both
+# adequate and inadequate caps appear.
 #
 # ⚠ C16 WORKS IN METRES. Every length below is metres - cap, piles and
 # column alike. It is the only engine in this set that does.
@@ -84,7 +89,7 @@ def deliver(figure, filename):
 
 # -- The cap ------------------------------------------------------------
 CODE = "CSA-A23.3:2019"
-COLUMN = 0.5              # m square
+COLUMN = 0.6              # m square (a 500 mm column fails every cap here)
 PILE_DIA = 0.6            # m
 TOLERANCE = 0.05          # m setting-out tolerance
 OVERHANG = 0.3            # m beyond the pile face
@@ -93,8 +98,8 @@ FC = 30.0                 # MPa
 FY = 400.0                # MPa
 LOAD = 4000.0             # kN factored
 
-SPACING = 1.8             # m, the reference cap
-THICKNESS = 1.2           # m, the reference cap
+SPACING = 1.8             # m, as the reference cap
+THICKNESS = 1.2           # m, as the reference cap
 
 RATE_CONCRETE = 1900.0    # per m3
 RATE_STEEL = 25.0         # per kg
@@ -115,7 +120,9 @@ print(f"  grid: {len(THICKNESSES)} thicknesses x {len(SPACINGS)} spacings "
       f"{len(COUNTS) * len(THICKNESSES) + len(CODES)} more")
 
 # -- The anchor ---------------------------------------------------------
-PINNED = (2064.6284818393965, 4143.75, 0.226)
+# 5.4.01 engine values (PR 1658, CSA phi_c/theta_s); pre-5.4.01 they were
+# (2064.6284818393965, 4143.75, 0.226).
+PINNED = (1337.3023603920399, 4143.75, 0.037668313824835535)
 envelope = prokon.v5.pile_cap.analyse(
     design_code=CODE, column_dim_x=0.5, column_dim_y=0.5, no_of_piles=4,
     pile_dia=0.6, pile_spacing=1.8, pile_tolerance=0.05,
@@ -132,6 +139,11 @@ print(f"    column node Pr    {measured[1]!r}   pinned {PINNED[1]!r}")
 print(f"    overhang required {measured[2]!r}   pinned {PINNED[2]!r}")
 print(f"    -> {'EXACT on all three' if measured == PINNED else 'DRIFTED'}")
 print(f"    engine {envelope['module']} {envelope['module_version']}")
+anchor_sf = anchor["strut_results"][0]["load_cases"][0]["sf"]
+print(f"    its strut safety factor is {anchor_sf:.3f} -> "
+      f"{'adequate' if anchor_sf >= 1.0 else 'the struts FAIL'} under the "
+      f"500 mm column;")
+print(f"    everything below uses a {COLUMN * 1000:.0f} mm column")
 
 
 def cap(thickness=THICKNESS, spacing=SPACING, piles=4, code=CODE):
@@ -189,8 +201,8 @@ def price(result, thickness):
 
 # -- The reference cap, and the check on the drawing --------------------
 reference = cap()
-print(f"\nTHE REFERENCE CAP   4 piles at {SPACING:.2f} m, "
-      f"{THICKNESS:.2f} m thick")
+print(f"\nTHE CAP   4 piles at {SPACING:.2f} m, "
+      f"{THICKNESS:.2f} m thick, {COLUMN * 1000:.0f} mm column")
 print(f"   cap plan  {reference['cap_dim_x']:.3f} x "
       f"{reference['cap_dim_y']:.3f} m")
 
@@ -290,13 +302,13 @@ print("      that is out of proportion never gets a number at all. A")
 print("      script that only catches exceptions to skip them loses the")
 print("      one sentence that says where the edge is.")
 
-# -- The reading that does not move, and the control on it --------------
-# CLAIM: on this engine and this code, the safety factors are invariant to
-# cap thickness and pile spacing - the strut force and its capacity move
-# together and the ratio does not.
-# CONTROL: the same reading MUST move for something. Changing the design
-# code moves it (measured below), so the number is not simply frozen.
-print("\nTHE SAFETY FACTORS DO NOT RESPOND TO THE GEOMETRY")
+# -- How the safety factor responds to the geometry ----------------------
+# On the 5.4.01 engine the strut capacity takes the strut angle into
+# account (PR 1658), so the strut force and its capacity no longer move in
+# step: the ratio changes with cap thickness and pile spacing. (Before
+# 5.4.01, under the 500 mm column this script then used, it did not move
+# at all across this map.)
+print("\nTHE SAFETY FACTORS RESPOND TO THE GEOMETRY")
 print(f"   {'thickness':>10} {'spacing':>8} {'strut Cf':>9} "
       f"{'strut Cr':>9} {'ratio':>8} {'tie steel':>10}")
 for thickness, spacing in ((0.7, 1.20), (1.4, 1.20), (1.4, 1.80),
@@ -317,10 +329,10 @@ print(f"   across all {answered} valid caps the strut factor spans "
       f"{spread:.6f}")
 print(f"   and the governing factor spans "
       f"{np.nanmax(factor) - np.nanmin(factor):.6f}")
-print("   -> Cf and Cr move a long way and their RATIO does not move at")
-print("      all. Thickening the cap or spreading the piles buys no")
-print("      margin on any strut or node. The only thing the geometry")
-print(f"      changes is the tie steel, and that spans "
+print("   -> Cf and Cr both move, and so does their RATIO: in the rows")
+print("      above, thickening the cap raises the strut factor and")
+print("      spreading the piles lowers it. The geometry also drives the")
+print(f"      tie steel, which spans "
       f"{np.nanmin(tie_steel):.0f} to {np.nanmax(tie_steel):.0f} mm2.")
 
 usable = np.where(adequate, cost, np.nan)
@@ -333,8 +345,9 @@ if np.any(adequate):
     print(f"     cost {usable[best]:.0f}, governing factor "
           f"{factor[best]:.3f}, tie steel "
           f"{tie_steel[best]:.0f} mm2")
-    print("   -> it sits hard against the validity rule, because nothing")
-    print("      inside the valid region penalises it for being there.")
+    print("   -> it sits hard against the validity rule: the thinnest cap")
+    print("      the rule allows is the cheapest, and on this column its")
+    print("      governing factor still clears 1.0.")
 
 # -- Pile count ---------------------------------------------------------
 print(f"\nHOW MANY PILES?   at {SPACING:.2f} m spacing")
@@ -372,8 +385,8 @@ for count in COUNTS:
     print(f"   {count:>6} {thickness:>16.2f} m {money:>9.0f} "
           f"{result['cap_dim_x']:>4.2f} x {result['cap_dim_y']:.2f}")
 
-# -- The four codes -----------------------------------------------------
-print(f"\nTHE FOUR CODES   the reference cap, unchanged")
+# -- The five codes -----------------------------------------------------
+print(f"\nTHE CODES   the same cap, unchanged")
 print(f"   {'code':>18} {'worst SF':>9} {'strut Cr':>10} {'tie steel':>11}")
 code_rows = []
 for name in CODES:
@@ -542,7 +555,7 @@ if code_rows:
     codes.set_xticklabels(names, fontsize=7.5, rotation=12)
     codes.set_ylabel("worst safety factor", color="#4c78a8")
     twin.set_ylabel("tie steel required (mm2)", color="#b03030")
-    codes.set_title("The same cap, the four codes C16 offers", fontsize=10)
+    codes.set_title("The same cap, every code C16 offers", fontsize=10)
     codes.grid(True, axis="y", linewidth=0.3, color="0.85")
 
 figure.suptitle(

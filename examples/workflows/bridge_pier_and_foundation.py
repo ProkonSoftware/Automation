@@ -3,7 +3,7 @@
 # Feature:  circular_column + pile_cap + crack_widths + pad_footing
 #           (C12 Circular Column + C16 Pile Cap + C21 Crack Widths
 #            + C15 Pad Footing)
-# Verified: yes - 2026-09-02 - every number measured on prokon-automation.exe; both foundations take the same pier load
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe, on the 5.4.01 engines; both foundations take the same pier load
 # ---
 # A river-crossing pier: a circular column carrying deck reactions, braking
 # and wind, founded either on piles or on a spread base. The foundation

@@ -1,7 +1,7 @@
 # ---
 # Example:  Rectangular column — your first design
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes — 2026-09-02 — Ast/% match the value pinned against the desktop in the C11 test suite; exact on prokon-automation.exe
+# Verified: yes — 2026-12-02 — prints the reference column's Ast/% (4520.8 mm2 / 2.825 %, shown as 4521 mm2 / 2.82 %) on the 5.4.01 engines; every number in the comments is what it prints
 # ---
 # Design the reinforcement for a rectangular reinforced-concrete column
 # under axial load and biaxial bending, straight from Python. This is the
@@ -12,8 +12,9 @@ import prokon.v5
 
 # A 400 x 400 braced column, 4 m effective length each way, in C30
 # concrete with 450 MPa steel, designed to SABS 0100 - 2000 for two load
-# cases. This is the same model the C11 test suite checks against the
-# desktop program, so the numbers below are the desktop's numbers.
+# cases. This is the same model the C11 test suite checked against the
+# desktop program. The 5.4.01 engine refines its steel search, moving Ast
+# from the desktop's 4521.0 to 4520.8 mm2 - the same 4521 mm2 as printed.
 result = prokon.v5.rectangular_column.analyse(
     design_code="SABS 0100 - 2000",  # spelled exactly as the desktop names it
     h=400.0,          # depth in the X-X bending direction [mm] — the LARGER side
@@ -48,7 +49,7 @@ print(f"Suggested bars         = {best['bar_description']}")  # 40Y12
 #
 # has_feasible_design says "the engine produced an arrangement" — it is
 # not the code's pass/fail. Pushed hard enough, this engine fills the
-# section with steel (measured: 15.4% on a 400x400) and still reports
+# section with steel (measured: 100% on a 400x400 under 100000 kN) and still reports
 # True. So compare the steel percentage against your own limit, exactly
 # as you would eyeball it on the desktop's output.
 # ---------------------------------------------------------------------
@@ -57,8 +58,8 @@ MAX_STEEL_PERCENT = 4.0    # your design code's / your practice's limit
 verdict = "OK" if best["perc"] <= MAX_STEEL_PERCENT else "TOO MUCH STEEL"
 print(f"\nAgainst a {MAX_STEEL_PERCENT:.1f} % limit  ->  {verdict}")
 
-if best["perc"] >= 15.4:
-    print("   (15.4 % is the engine's ceiling: the section is too small)")
+if best["perc"] >= 100.0:
+    print("   (100 % is the engine's ceiling: the section is too small)")
 
 # All four arrangements carry the SAME Ast — they differ only in how the
 # bars are placed, so choosing between them is a detailing decision.

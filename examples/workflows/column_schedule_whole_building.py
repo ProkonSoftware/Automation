@@ -3,7 +3,7 @@
 # Feature:  rectangular_column + circular_column + general_column + pad_footing
 #           (C11 Rectangular Column + C12 Circular Column + C13 General Column
 #            + C15 Pad Footing)
-# Verified: yes - 2026-09-02 - every number measured on prokon-automation.exe; loads accumulate floor by floor in-script
+# Verified: yes - 2026-12-02 - every number measured on prokon-automation.exe, on the 5.4.01 engines; loads accumulate floor by floor in-script
 # ---
 # The job nobody enjoys: a column schedule. Six storeys, three grid lines,
 # three DIFFERENT column shapes because the architect wanted a round one in
