@@ -332,37 +332,33 @@ def anchor_check():
         else "DRIFTED - the stored loads are NOT being discarded"))
 
 
-def main():
-    layout, title = read_layout(DATA_FILE)
-    lengths = span_lengths(layout)
-    n_spans = len(lengths)
-    support_x = np.concatenate(([0.0], np.cumsum(lengths)))
+# ---- the script ----------------------------------------------------------
+layout, title = read_layout(DATA_FILE)
+lengths = span_lengths(layout)
+n_spans = len(lengths)
+support_x = np.concatenate(([0.0], np.cumsum(lengths)))
 
-    print("Layout read from {}".format(DATA_FILE))
-    print("  title      : {}".format(title))
-    print("  spans      : {}  ({} m, total {} m)".format(
-        n_spans, " + ".join(str(L) for L in lengths), sum(lengths)))
-    print("  loads from the file are ignored; dead load 0, self-weight off")
-    print("Running {} analyses...".format(len(DESIGN_CODES) * len(LIVE_LOADS_FINE)))
+print("Layout read from {}".format(DATA_FILE))
+print("  title      : {}".format(title))
+print("  spans      : {}  ({} m, total {} m)".format(
+    n_spans, " + ".join(str(L) for L in lengths), sum(lengths)))
+print("  loads from the file are ignored; dead load 0, self-weight off")
+print("Running {} analyses...".format(len(DESIGN_CODES) * len(LIVE_LOADS_FINE)))
 
-    anchor_check()
+anchor_check()
 
-    position, results = run_sweep(layout, n_spans, DESIGN_CODES, LIVE_LOADS_FINE)
+position, results = run_sweep(layout, n_spans, DESIGN_CODES, LIVE_LOADS_FINE)
 
-    fig_pairs = plot_pairs(position, results, DESIGN_CODES, LIVE_LOADS_PAIRS,
-                           support_x, title)
-    fig_surfaces = plot_surfaces(position, results, DESIGN_CODES,
-                                 LIVE_LOADS_FINE, title)
+fig_pairs = plot_pairs(position, results, DESIGN_CODES, LIVE_LOADS_PAIRS,
+                       support_x, title)
+fig_surfaces = plot_surfaces(position, results, DESIGN_CODES,
+                             LIVE_LOADS_FINE, title)
 
-    if SAVE_PNG:
-        for fig, name in ((fig_pairs, "cb1_reinforcement_pairs.png"),
-                          (fig_surfaces, "cb1_reinforcement_surfaces.png")):
-            out = os.path.join(_HERE, name)
-            fig.savefig(out, dpi=130)
-            print("Saved {}".format(out))
+if SAVE_PNG:
+    for fig, name in ((fig_pairs, "cb1_reinforcement_pairs.png"),
+                      (fig_surfaces, "cb1_reinforcement_surfaces.png")):
+        out = os.path.join(_HERE, name)
+        fig.savefig(out, dpi=130)
+        print("Saved {}".format(out))
 
-    plt.show()
-
-
-if __name__ == "__main__":
-    main()
+plt.show()

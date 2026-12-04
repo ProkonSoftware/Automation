@@ -47,9 +47,9 @@ parts.
 
 **1. The pinned values, re-measured to the last binary digit.**
 `_tools/check-pinned-values.py` runs each quickstart with
-`prokon.v5.<module>.analyse` intercepted, and compares 40 named result values
+`prokon.v5.<module>.analyse` intercepted, and compares 44 named result values
 against the figures pinned in the engines' own test suites - with `==`, not
-a tolerance. **40 of 40 exact, across all twelve engines.** The inputs are
+a tolerance. **44 of 44 exact, across all twelve engines.** The inputs are
 never transcribed: the tool runs the example and reads the example's own
 call, so the pins cannot drift away from the scripts they describe. It also
 carries `--self-test`, which proves it can FAIL: a value wrong by one ULP
@@ -217,11 +217,18 @@ with the parameter named, and usually a spelling suggestion. The scripts
 now teach both mechanisms, because both are real and they are met in
 different ways:
 
-| how the input went missing | who refuses | what you get |
+| how the input went missing | installed package (Spyder, VS Code) | `prokon-automation run` (the MCP `prokon_run_script` tool) |
 |---|---|---|
-| the argument is omitted | Python | `TypeError: analyse() missing 1 required keyword-only argument: 'fcu'` |
-| the name is misspelled | Python | `TypeError: ... unexpected keyword argument 'fcux'. Did you mean 'fcu'?` |
-| the value is `None` | the engine | `invalid_input` / `MISSING_REQUIRED_INPUT` |
+| the argument is omitted | Python: `TypeError: analyse() missing 1 required keyword-only argument: 'fcu'` | the engine: `invalid_input` / `MISSING_REQUIRED_INPUT` |
+| the name is misspelled | Python: `TypeError: ... unexpected keyword argument 'fcux'. Did you mean 'fcu'?` | the engine: `invalid_input` / `COMMAND_LINE_MALFORMED` |
+| the value is `None` | the engine: `invalid_input` / `MISSING_REQUIRED_INPUT` | the same |
+
+The two routes differ in the first two rows because the host's `run` route gives a
+script its own `prokon.v5`, whose commands accept any keyword, so nothing is refused
+in Python. Every `except TypeError` in these scripts is therefore paired with an
+`except prokon.v5.ProkonError` that says which route refused. Measured 2026-12-04:
+all twelve pass on both routes, the installed package printing only the `TypeError`
+lines and the host only the engine's, 17 refusals each.
 
 The third row is the one that bites in practice: a blank spreadsheet cell
 reads as `None`, and PROKON refuses rather than substituting a default.
@@ -605,7 +612,7 @@ number. See `charts-and-plotting/rectangular_slab_thickness_economics.py`.
 | `_tools/verify-everything.py` | **the master script.** Runs all four gates below in failure-legibility order and reports one verdict. An early gate failing does not stop the later ones |
 | `_tools/run-example.py` | runs ONE example exactly as an engineer runs it - `import prokon.v5`, nothing else - in a temp working directory, under cp437 |
 | `_tools/run-all-examples.py` | **the gate.** Runs every example, checks the header and this ledger, flags non-ASCII stdout, non-zero exit if anything fails |
-| `_tools/check-pinned-values.py` | **the numeric oracle.** 40 pinned values across 12 engines, compared with `==`. `--self-test` proves it can fail |
+| `_tools/check-pinned-values.py` | **the numeric oracle.** 44 pinned values across 12 engines, compared with `==`. `--self-test` proves it can fail |
 | `_tools/build-ledger.py` | regenerates the table below from the script headers. `--check` fails if it is stale |
 
 ### Reading a run while it happens
@@ -806,20 +813,20 @@ own header, so the ledger cannot disagree with the file.
 | `design-studies/rectangular_slab_all_codes.py` | One slab panel, twenty-nine design codes | rectangular_slab (C04 Rectangular Slab) | **yes** | 2026-09-10 | the BS8110 anchor reproduces the desktop's own calcsheet for its Default Example (689 / 349 / 1106 / 566); every code cell and both annex groups measured on prokon-automation.exe |
 | `design-studies/retaining_wall_sizing_and_sensitivity.py` | Sizing a retaining wall, and what the answer is sensitive to | retaining_wall (C14 Retaining Wall) - all FOUR of its commands | **yes** | 2026-09-18 | the parity wall reproduces its pinned stability values; every sweep row and every find_* result measured on prokon-automation.exe; re-pinned 2026-09-18 after C14 DevOps 10408 (seismic active pressure below the water table); the fixed engine is desktop-verified by C14 refdata ff33d43 - seven calcsheet exports taken 2026-09-17 from a Wall.exe rebuilt with the fix, read out of machine-readable JSON - but these values were NOT re-taken from a desktop run of THIS example |
 | `going-deeper/a_batch_that_never_dies.py` | A batch that finishes - every failure mode, handled | circular_column + general_column (C12 + C13) - the pattern, not one engine | **yes** | 2026-09-09 | every failure mode, and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/beam_section_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | beam_section (C22 Beam Section) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/circular_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | circular_column (C12 Circular Column) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/continuous_beam_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | continuous_beam (C01 Continuous Beam) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/crack_widths_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | crack_widths (C21 Crack Widths) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/general_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | general_column (C13 General Column) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
+| `going-deeper/beam_section_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | beam_section (C22 Beam Section) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/circular_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | circular_column (C12 Circular Column) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/continuous_beam_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | continuous_beam (C01 Continuous Beam) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/crack_widths_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | crack_widths (C21 Crack Widths) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/general_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | general_column (C13 General Column) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
 | `going-deeper/limits_timeouts_and_batching.py` | Limits - how big a call can be, and how long it may take | rectangular_column + continuous_beam (C11 + C01) - the transport | **yes** | 2026-12-02 | every limit and refusal, and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines |
-| `going-deeper/pad_footing_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | pad_footing (C15 Pad Footing) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/pile_cap_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | pile_cap (C16 Pile Cap) | **yes** | 2026-12-02 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, and every adequacy verdict, on the 5.4.01 engines |
-| `going-deeper/prestressed_concrete_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | prestressed_concrete (C02 Captain) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
-| `going-deeper/punching_shear_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | punching_shear (C23 Punching Shear) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
+| `going-deeper/pad_footing_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | pad_footing (C15 Pad Footing) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/pile_cap_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | pile_cap (C16 Pile Cap) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, and every adequacy verdict, on the 5.4.01 engines; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/prestressed_concrete_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | prestressed_concrete (C02 Captain) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
+| `going-deeper/punching_shear_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | punching_shear (C23 Punching Shear) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
 | `going-deeper/reading_nested_results_safely.py` | Reading a deeply nested result without tripping over it | crack_widths + prestressed_concrete (C21 + C02) - the deepest results here | **yes** | 2026-09-02 | every shape and hazard measured on prokon-automation.exe |
-| `going-deeper/rectangular_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | rectangular_column (C11 Rectangular Column) | **yes** | 2026-12-02 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines |
+| `going-deeper/rectangular_column_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | rectangular_column (C11 Rectangular Column) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines; and on both prokon.v5 routes: the installed package and prokon-automation run |
 | `going-deeper/rectangular_slab_error_handling.py` | Error handling - what a failed call looks like, and how to branch on it | rectangular_slab (C04 Rectangular Slab) | **yes** | 2026-09-10 | behavioural: every printed category/code/hint, the transposed direction message measured BOTH ways, and all four silent successes measured on prokon-automation.exe |
-| `going-deeper/retaining_wall_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | retaining_wall (C14 Retaining Wall) | **yes** | 2026-09-09 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
+| `going-deeper/retaining_wall_error_handling.py` | Error handling — what a failed call looks like, and how to branch on it | retaining_wall (C14 Retaining Wall) | **yes** | 2026-12-04 | behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe; and on both prokon.v5 routes: the installed package and prokon-automation run |
 | `going-deeper/the_whole_envelope.py` | The whole envelope - everything analyse() hands you | beam_section + punching_shear + rectangular_slab (C22 + C23 + C04) - the transport, not any one engine | **yes** | 2026-09-10 | every field and behaviour, and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe |
 | `going-deeper/units_and_sign_conventions.py` | Units and signs - the mistakes that produce plausible answers | pile_cap + pad_footing + retaining_wall (C16 + C15 + C14) | **yes** | 2026-12-02 | every unit and sign behaviour measured on prokon-automation.exe, on the 5.4.01 engines |
 | `quickstarts/beam_section_quickstart.py` | Beam section — your first analysis | beam_section (C22 Beam Section) | **yes** | 2026-09-02 | mu/ast match values pinned in the C22 test suite; exact on prokon-automation.exe |

@@ -63,6 +63,13 @@ try:
 except TypeError as e:
     print(f"\n2a) TypeError, raised by PYTHON: {e}")
     print("    no process was launched - this costs nothing and is instant.")
+# Run through `prokon-automation run` (the MCP prokon_run_script tool),
+# prokon.v5 takes any keyword, so Python has nothing to refuse and the
+# ENGINE refuses instead, as a ProkonError: MISSING_REQUIRED_INPUT for an
+# input left out, COMMAND_LINE_MALFORMED for a name the command does not have.
+except prokon.v5.ProkonError as e:
+    print(f"\n2a) {e.category} / {e.code} -- the engine refused (prokon-automation run)")
+    print(f"   {e.message}")
 
 # --- 2b. PASS IT AS None and the PACKAGE refuses. None means NOT SUPPLIED,
 #         which is not the same as a value, so it is never put on the wire.
@@ -78,6 +85,13 @@ try:
 except TypeError as e:
     print(f"\n3) TypeError: {e}")
     print("   an input this engine does not have cannot be quietly dropped.")
+# Run through `prokon-automation run` (the MCP prokon_run_script tool),
+# prokon.v5 takes any keyword, so Python has nothing to refuse and the
+# ENGINE refuses instead, as a ProkonError: MISSING_REQUIRED_INPUT for an
+# input left out, COMMAND_LINE_MALFORMED for a name the command does not have.
+except prokon.v5.ProkonError as e:
+    print(f"\n3) {e.category} / {e.code} -- the engine refused (prokon-automation run)")
+    print(f"   {e.message}")
 
 # --- 4. The load table is JSON, and a malformed one is named as such -------
 try:

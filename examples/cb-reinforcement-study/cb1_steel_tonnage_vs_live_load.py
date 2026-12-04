@@ -358,58 +358,49 @@ def anchor_check():
         else "DRIFTED - the stored loads are NOT being discarded"))
 
 
-def main():
-    layout, title = read_layout(DATA_FILE)
-    lengths = span_lengths(layout)
-    n_spans = len(lengths)
-    link_mm = link_length(layout)
+# ---- the script ----------------------------------------------------------
+layout, title = read_layout(DATA_FILE)
+lengths = span_lengths(layout)
+n_spans = len(lengths)
+link_mm = link_length(layout)
 
-    print("Layout read from {}".format(DATA_FILE))
-    print("  title      : {}".format(title))
-    print("  spans      : {}  ({} m, total {} m)".format(
-        n_spans, " + ".join(str(L) for L in lengths), sum(lengths)))
-    print("  sections   : {}".format(layout["sections"]))
-    print("  link length: {:.0f} mm (centre-line perimeter + {:.0f} mm hooks)"
-          .format(link_mm, LINK_HOOK_ALLOWANCE))
-    print("  loads from the file are ignored; dead load 0, self-weight off")
-    print("Running {} analyses...".format(len(DESIGN_CODES) * len(LIVE_LOADS)))
+print("Layout read from {}".format(DATA_FILE))
+print("  title      : {}".format(title))
+print("  spans      : {}  ({} m, total {} m)".format(
+    n_spans, " + ".join(str(L) for L in lengths), sum(lengths)))
+print("  sections   : {}".format(layout["sections"]))
+print("  link length: {:.0f} mm (centre-line perimeter + {:.0f} mm hooks)"
+      .format(link_mm, LINK_HOOK_ALLOWANCE))
+print("  loads from the file are ignored; dead load 0, self-weight off")
+print("Running {} analyses...".format(len(DESIGN_CODES) * len(LIVE_LOADS)))
 
-    anchor_check()
+anchor_check()
 
-    tonnage = run_sweep(layout, n_spans, link_mm, DESIGN_CODES, LIVE_LOADS)
+tonnage = run_sweep(layout, n_spans, link_mm, DESIGN_CODES, LIVE_LOADS)
 
-    print("\nSteel required, tonnes")
-    header = "  live load |"
+print("\nSteel required, tonnes")
+header = "  live load |"
+for code in DESIGN_CODES:
+    header += "  {:^24s}|".format(code)
+print(header)
+print("     (kN/m) |" + "  bending  links  total  |" * len(DESIGN_CODES))
+print("  " + "-" * (11 + 26 * len(DESIGN_CODES)))
+for i, w in enumerate(LIVE_LOADS):
+    row = "  {:9d} |".format(w)
     for code in DESIGN_CODES:
-        header += "  {:^24s}|".format(code)
-    print(header)
-    print("     (kN/m) |" + "  bending  links  total  |" * len(DESIGN_CODES))
-    print("  " + "-" * (11 + 26 * len(DESIGN_CODES)))
-    for i, w in enumerate(LIVE_LOADS):
-        row = "  {:9d} |".format(w)
-        for code in DESIGN_CODES:
-            b, s = tonnage[code][0][i], tonnage[code][1][i]
-            row += "   {:6.3f} {:6.3f} {:6.3f}  |".format(b, s, b + s)
-        print(row)
+        b, s = tonnage[code][0][i], tonnage[code][1][i]
+        row += "   {:6.3f} {:6.3f} {:6.3f}  |".format(b, s, b + s)
+    print(row)
 
-    source = os.path.basename(DATA_FILE)
-    fig = plot_tonnage(tonnage, DESIGN_CODES, LIVE_LOADS, link_mm, title, source)
+source = os.path.basename(DATA_FILE)
+fig = plot_tonnage(tonnage, DESIGN_CODES, LIVE_LOADS, link_mm, title, source)
 
-    if SAVE_PNG:
-        # Named after the file actually read, so a run against another layout
-        # cannot overwrite the previous one's figure.
-        out = os.path.join(_HERE, "{}_steel_tonnage_vs_live_load.png"
-                           .format(os.path.splitext(source)[0].lower()))
-        fig.savefig(out, dpi=140)
-        print("\nSaved {}".format(out))
+if SAVE_PNG:
+    # Named after the file actually read, so a run against another layout
+    # cannot overwrite the previous one's figure.
+    out = os.path.join(_HERE, "{}_steel_tonnage_vs_live_load.png"
+                       .format(os.path.splitext(source)[0].lower()))
+    fig.savefig(out, dpi=140)
+    print("\nSaved {}".format(out))
 
-    plt.show()
-
-
-# The plain "__main__" guard is not enough on its own. Measured: PROKON's
-# prokon_run_script executes the file with __name__ == "" , so a script guarded
-# only on "__main__" runs nothing and exits 0 with no output - a silent pass.
-# Both names are accepted so the script behaves the same run as a file, run
-# from Spyder, and run through the MCP scripting tool.
-if __name__ in ("__main__", ""):
-    main()
+plt.show()

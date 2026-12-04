@@ -1,7 +1,7 @@
 # ---
 # Example:  Error handling — what a failed call looks like, and how to branch on it
 # Feature:  rectangular_column (C11 Rectangular Column)
-# Verified: yes — 2026-12-02 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines
+# Verified: yes — 2026-12-04 — behavioural: every printed category/code/hint and the envelope on ProkonError measured for all three failure states, on prokon-automation.exe with the 5.4.01 engines; and on both prokon.v5 routes: the installed package and prokon-automation run
 # ---
 # Every failure raises one exception type, prokon.v5.ProkonError, carrying:
 #   .category  what KIND of problem  ("invalid_input", "environment", ...)
@@ -64,6 +64,13 @@ try:
 except TypeError as e:
     print("\n2a) TypeError -- Python refused; no engine was launched")
     print(f"   {e}")
+# Run through `prokon-automation run` (the MCP prokon_run_script tool),
+# prokon.v5 takes any keyword, so Python has nothing to refuse and the
+# ENGINE refuses instead, as a ProkonError: MISSING_REQUIRED_INPUT for an
+# input left out, COMMAND_LINE_MALFORMED for a name the command does not have.
+except prokon.v5.ProkonError as e:
+    print(f"\n2a) {e.category} / {e.code} -- the engine refused (prokon-automation run)")
+    print(f"   {e.message}")
 
 # --- 2b. PASS IT AS None and the ENGINE refuses, as "invalid_input" /
 #         MISSING_REQUIRED_INPUT. This is the one that bites in practice:
