@@ -75,6 +75,12 @@ standard library.
 
 How each script was checked is recorded in [`examples/VERIFICATION.md`](examples/VERIFICATION.md).
 
+## Or use PowerShell instead of Python
+
+The [`powershell/`](powershell/) folder drives the same programs from PowerShell 7, through the
+`prokon-automation` command line that comes with the PROKON Automation Host. It holds one script per program,
+and each one solves a real design problem with no Python involved.
+
 ## The PROKON programs you can script
 
 In a script, each program is reached by its Python name — `prokon.v5.<python name>`.
